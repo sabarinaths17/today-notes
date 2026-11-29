@@ -4,7 +4,7 @@ Instructions for this project only.
 
 ## Status: version 1.1.0 built
 
-The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; its installer is built but not yet installed over 0.1.0. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
+The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
 
 ### Code map
 
