@@ -1,0 +1,64 @@
+import { describe, expect, test } from "vitest";
+import { exportNote } from "../src/lib/export";
+
+const day = [
+  "# Plan",
+  "- [ ] **Buy** milk",
+  "\t- [x] _oat_",
+  "1. one",
+  "2. two",
+  "text <b> & <u>under</u>",
+  "---",
+  "<!-- block -->",
+  "- ~~old~~",
+].join("\n");
+
+const body = (html: string) => html.slice(html.indexOf("<body>") + 7, html.indexOf("\n</body>"));
+
+describe("save as, Notes mode", () => {
+  test("plain text drops the syntax and keeps the structure", async () => {
+    expect(await exportNote("Notes", "29-11-26", day, "txt")).toBe(
+      "Plan\n[ ] Buy milk\n    [x] oat\n1. one\n2. two\ntext <b> & under\n----------\n\n• old\n");
+  });
+
+  test("Markdown has no block separators and keeps dividers as dividers", async () => {
+    const md = await exportNote("Notes", "29-11-26", day, "md");
+    expect(md).not.toContain("<!-- block -->");
+    expect(md).toContain("<u>under</u>\n\n---\n\n- ~~old~~\n");
+  });
+
+  test("HTML nests lists and escapes text", async () => {
+    expect(body(await exportNote("Notes", "29-11-26", day, "html"))).toBe([
+      "<h1>Plan</h1>",
+      "<ul>",
+      '<li class="task"><input type="checkbox" disabled> <strong>Buy</strong> milk',
+      "<ul>",
+      '<li class="task"><input type="checkbox" disabled checked> <em>oat</em>',
+      "</li></ul>",
+      "</li></ul>",
+      "<ol>",
+      "<li>one",
+      "</li>",
+      "<li>two",
+      "</li></ol>",
+      "<p>text &lt;b&gt; &amp; <u>under</u></p>",
+      "<hr>",
+      "<ul>",
+      "<li><s>old</s>",
+      "</li></ul>",
+    ].join("\n"));
+  });
+});
+
+describe("save as, code modes", () => {
+  test("HTML code is saved as written, and fenced in Markdown", async () => {
+    const code = "<p>a</p>\n<!-- block -->\n<p>b</p>";
+    expect(await exportNote("HTML", "d", code, "html")).toBe("<p>a</p>\n\n<p>b</p>\n");
+    expect(await exportNote("HTML", "d", code, "md")).toBe("```html\n<p>a</p>\n\n<p>b</p>\n```\n");
+  });
+
+  test("Markdown source is rendered for HTML", async () => {
+    expect(await exportNote("MD", "d", "# T\n\n`x`", "txt")).toBe("# T\n\n`x`\n");
+    expect(body(await exportNote("MD", "d", "# T\n\n`x`", "html"))).toBe("<h1>T</h1>\n<p><code>x</code></p>");
+  });
+});

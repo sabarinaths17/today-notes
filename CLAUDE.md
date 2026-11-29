@@ -2,20 +2,22 @@
 
 Instructions for this project only.
 
-## Status: first version (0.1.0) built and installed
+## Status: version 1.1.0 built
 
-The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
+The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; its installer is built but not yet installed over 0.1.0. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
 
 ### Code map
 
 | Path | Contents |
 |---|---|
 | `src/editor/` | Notes elements (`syntax`, `rules`, `commands`, `notes`) and the terminal editor (`code`) |
-| `src/lib/` | File naming and blocks, autosave, Tauri bridge |
-| `src/ui/` | Day page and blocks, sidebar, icons |
+| `src/lib/` | File naming and blocks, autosave, Tauri bridge, "Save as" conversion (`export`) |
+| `src/ui/` | Day page and blocks, sidebar, "Save as" and Settings dialogs, icons |
 | `src-tauri/src/notes.rs` | File storage and search |
+| `src-tauri/src/folder.rs` | The chosen save folder, kept in `folder.txt` in the app config folder |
+| `src-tauri/src/dialog.rs` | System folder and save dialogs (Windows only) |
 
-### Measured on the release build, 29 November 2026
+### Measured on the 0.1.0 release build, 29 November 2026
 
 | Measure | Result | Target |
 |---|---|---|
@@ -26,8 +28,16 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 | Window shown after launch | 0.9 to 1.3 s; 1.7 s on the first ever launch | under 1 s, not reliably met |
 | Idle CPU | 0 s over 10 s in the final three runs | about 0% |
 
+For 1.1.0 only the sizes were measured again: executable 3.5 MB, installer 1.3 MB.
+
 ### Notes for later work
 
+- Do not add `tauri-plugin-dialog`: on 29 November 2026 it forced Tauri back from 2.13 to 2.12. `rfd` is used directly, as a Windows-only dependency.
+- The page never supplies a file system path: folders and save targets come only from system dialogs.
+- Changing the save folder never moves or deletes notes. Unsaved text must be written before the switch.
+- `marked` is used only for MD to HTML export and is loaded on demand.
+- To test the real app without touching the user's notes, build with `--config` overriding `identifier`, and put a scratch path in that identifier's `folder.txt`. WebView2 remote debugging (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`) allows driving the page.
+- "Use default" in Settings is covered by a Rust test only, not tried in the running app.
 - The browser preview below 768 px wide pretends to be Android, which changes how CodeMirror receives Enter. Test typing at desktop width or in the real app.
 - Android key handling in Notes mode is untested.
 - CodeMirror runs transaction filters from last listed to first; the order in `src/editor/rules.ts` depends on this.
@@ -168,7 +178,8 @@ MD/
 
 - The folders on disk mirror the sidebar structure.
 - Files are `.md` for Notes and MD modes, and `.html` for HTML mode, readable in any editor.
-- Default location: a `TodayNotes` folder in the user's Documents.
+- Default location: a `TodayNotes` folder in the user's Documents. Settings can choose another folder.
+- "Save as" writes a copy of the open day as `.txt`, `.md` or `.html`.
 - Writes are debounced and safe against a crash (write to a temporary file, then rename).
 - The app works fully offline, with no accounts and no telemetry.
 

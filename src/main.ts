@@ -1,7 +1,9 @@
 import { format, makeBullet, makeTask } from "./editor/commands";
+import { Format, exportNote } from "./lib/export";
 import { MODES, Mode, notePath, parsePath } from "./lib/files";
-import { appWindow, store } from "./lib/platform";
+import { appWindow, saveAs, store } from "./lib/platform";
 import { createSaver } from "./lib/saver";
+import { createSaveAs, createSettings } from "./ui/dialogs";
 import { el, icon, iconButton } from "./ui/dom";
 import { Page } from "./ui/page";
 import { createSidebar } from "./ui/sidebar";
@@ -35,6 +37,10 @@ const sidebar = createSidebar(
     if (!WIDE.matches) setSidebar(false);
   },
   todayPaths,
+  [
+    { label: "Save as…", title: "Save a copy (Ctrl+Shift+S)", run: () => openSaveAs() },
+    { label: "Settings", title: "Settings (Ctrl+,)", run: () => void settings.open() },
+  ],
 );
 
 let opening: Promise<void> = Promise.resolve();
@@ -74,6 +80,48 @@ async function load(path: string) {
 }
 
 const openToday = (mode: Mode) => open(notePath(mode, new Date()));
+
+// ---------- Save as and settings ----------
+
+let notice: ReturnType<typeof setTimeout>;
+function announce(text: string, detail = "") {
+  clearTimeout(notice);
+  status.textContent = text;
+  status.title = detail;
+  notice = setTimeout(() => {
+    if (status.textContent === text) status.textContent = status.title = "";
+  }, 4000);
+}
+
+async function saveCopy(format: Format) {
+  const file = parsePath(current);
+  if (!page || !file) return;
+  try {
+    const content = await exportNote(file.mode, file.name, page.text, format);
+    const saved = await saveAs(file.name, format, content);
+    if (saved) announce("Copy saved", saved);
+  } catch (error) {
+    announce("Could not save the copy", String(error));
+  }
+  page?.focus();
+}
+const saveAsDialog = createSaveAs((format) => void saveCopy(format));
+function openSaveAs() {
+  if (page) saveAsDialog.open();
+}
+
+/** Drops the page from the old folder and opens today's note in the new one. */
+function reload(): Promise<void> {
+  const mode = parsePath(current)?.mode ?? "Notes";
+  opening = opening.then(() => {
+    page?.destroy();
+    page = null;
+    current = "";
+    status.textContent = status.title = "";
+  });
+  return openToday(mode);
+}
+const settings = createSettings(() => saver.flush(), reload);
 
 /** After midnight, someone on yesterday's "today" moves to the new day. */
 function checkDay() {
@@ -224,7 +272,18 @@ const app = el("div", { id: "app" },
 document.body.append(app);
 
 addEventListener("keydown", (e) => {
-  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "f") {
+  // An open dialog handles its own keys.
+  if (document.querySelector("dialog[open]")) {
+    if (e.ctrlKey || e.key === "F5") e.preventDefault();
+    return;
+  }
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    openSaveAs();
+  } else if (e.ctrlKey && e.key === ",") {
+    e.preventDefault();
+    void settings.open();
+  } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "f") {
     e.preventDefault();
     setSidebar(true);
     sidebar.search.focus();

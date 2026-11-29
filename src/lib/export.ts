@@ -1,0 +1,143 @@
+/** Turns a day's file into plain text, Markdown or HTML for "Save as". */
+import { LineInfo, isList, parseInline, parseLine, plainText } from "../editor/syntax";
+import { Mode, splitBlocks } from "./files";
+
+export const FORMATS = [
+  { ext: "txt", label: "Plain text (.txt)" },
+  { ext: "md", label: "Markdown (.md)" },
+  { ext: "html", label: "HTML (.html)" },
+] as const;
+export type Format = (typeof FORMATS)[number]["ext"];
+
+/** The blocks of a day as one document, without the block separators. */
+const merge = (text: string) =>
+  splitBlocks(text).map((b) => b.replace(/\n+$/, "")).filter((b) => b.trim()).join("\n\n");
+
+const withNewline = (text: string) => (text ? `${text}\n` : "");
+
+function textLine(line: string): string {
+  const info = parseLine(line);
+  if (info.kind === "divider") return "----------";
+  const marker = info.kind === "task" ? (info.checked ? "[x] " : "[ ] ")
+    : info.kind === "bullet" ? "• "
+    : info.kind === "number" ? `${info.num}. `
+    : "";
+  return "    ".repeat(info.depth) + marker + plainText(line);
+}
+
+/** A "---" directly under text would turn that text into a heading elsewhere. */
+function markdownNotes(text: string): string {
+  const out: string[] = [];
+  for (const line of text.split("\n")) {
+    if (line === "---" && out.at(-1)?.trim()) out.push("");
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+const escape = (text: string) =>
+  text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const TAGS = { bold: "strong", italic: "em", strike: "s", underline: "u" } as const;
+
+function inlineHtml(text: string): string {
+  const spans = parseInline(text);
+  const runs: { tags: string[]; text: string }[] = [];
+  for (let i = 0; i < text.length; i++) {
+    if (spans.some((s) => (i >= s.from && i < s.contentFrom) || (i >= s.contentTo && i < s.to))) continue;
+    const tags = spans.filter((s) => i >= s.contentFrom && i < s.contentTo).map((s) => TAGS[s.type]);
+    const last = runs.at(-1);
+    if (last && last.tags.join() === tags.join()) last.text += text[i];
+    else runs.push({ tags, text: text[i] });
+  }
+  return runs
+    .map((run) => run.tags.reduceRight((inner, t) => `<${t}>${inner}</${t}>`, escape(run.text)))
+    .join("");
+}
+
+/** Matches what Notes mode shows: every line is its own element. */
+function notesHtml(text: string): string {
+  const out: string[] = [];
+  const lists: { tag: "ul" | "ol"; depth: number }[] = [];
+  let paragraph: string[] = [];
+  const endParagraph = () => {
+    if (paragraph.length) out.push(`<p>${paragraph.join("<br>\n")}</p>`);
+    paragraph = [];
+  };
+  const endList = () => out.push(`</li></${lists.pop()!.tag}>`);
+  const item = (info: LineInfo, content: string) => {
+    const tag = info.kind === "number" ? "ol" : "ul";
+    while (lists.length && lists.at(-1)!.depth > info.depth) endList();
+    const top = lists.at(-1);
+    if (top && top.depth === info.depth && top.tag !== tag) endList();
+    if (lists.at(-1)?.depth === info.depth) {
+      out.push("</li>");
+    } else {
+      lists.push({ tag, depth: info.depth });
+      out.push(tag === "ol" && info.num !== 1 ? `<ol start="${info.num}">` : `<${tag}>`);
+    }
+    out.push(info.kind === "task"
+      ? `<li class="task"><input type="checkbox" disabled${info.checked ? " checked" : ""}> ${content}`
+      : `<li>${content}`);
+  };
+
+  for (const line of text.split("\n")) {
+    const info = parseLine(line);
+    const content = inlineHtml(line.slice(info.prefix));
+    if (isList(info.kind)) {
+      endParagraph();
+      item(info, content);
+      continue;
+    }
+    while (lists.length) endList();
+    if (info.kind === "text" && line.trim()) {
+      paragraph.push(content);
+      continue;
+    }
+    endParagraph();
+    if (info.kind === "heading") out.push(`<h${info.level}>${content}</h${info.level}>`);
+    else if (info.kind === "divider") out.push("<hr>");
+  }
+  while (lists.length) endList();
+  endParagraph();
+  return out.join("\n");
+}
+
+const htmlDocument = (title: string, body: string) => `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${escape(title)}</title>
+<style>
+body { max-width: 720px; margin: 2em auto; padding: 0 1em; font: 16px/1.6 "Segoe UI", system-ui, sans-serif; }
+li.task { list-style: none; }
+li.task > input { margin-left: -1.4em; }
+pre { overflow-x: auto; }
+</style>
+</head>
+<body>
+${body}
+</body>
+</html>
+`;
+
+export async function exportNote(mode: Mode, name: string, text: string, format: Format): Promise<string> {
+  const source = merge(text);
+  if (mode === "Notes") {
+    if (format === "txt") return withNewline(source.split("\n").map(textLine).join("\n"));
+    if (format === "md") return withNewline(markdownNotes(source));
+    return htmlDocument(name, notesHtml(source));
+  }
+  // HTML and MD modes hold source code, which is saved as written wherever it fits.
+  if (mode === "HTML") {
+    if (format !== "md") return withNewline(source);
+    let fence = "```";
+    while (source.includes(fence)) fence += "`";
+    return `${fence}html\n${source}\n${fence}\n`;
+  }
+  if (format !== "html") return withNewline(source);
+  // Loaded only when needed, so it costs nothing at startup.
+  const { marked } = await import("marked");
+  return htmlDocument(name, (await marked.parse(source)).trimEnd());
+}

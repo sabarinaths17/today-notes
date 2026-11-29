@@ -1,31 +1,119 @@
+mod dialog;
+mod folder;
 mod notes;
 
 use std::path::PathBuf;
+use std::sync::RwLock;
 
-use tauri::{Manager, State};
+use serde::Serialize;
+use tauri::{Manager, State, WebviewWindow};
 use tauri_plugin_window_state::StateFlags;
 
-struct Root(PathBuf);
+struct Storage {
+    root: RwLock<PathBuf>,
+    default: PathBuf,
+    /// Where the chosen folder is remembered.
+    setting: PathBuf,
+    /// True when TODAYNOTES_DIR decides the folder.
+    locked: bool,
+}
 
-#[tauri::command]
-fn list_notes(root: State<Root>) -> Vec<String> {
-    notes::list(&root.0)
+impl Storage {
+    fn root(&self) -> PathBuf {
+        self.root.read().expect("folder lock").clone()
+    }
+}
+
+#[derive(Serialize)]
+struct Folder {
+    path: String,
+    is_default: bool,
+    locked: bool,
+}
+
+fn describe(storage: &Storage) -> Folder {
+    let root = storage.root();
+    Folder {
+        is_default: root == storage.default,
+        path: root.to_string_lossy().into_owned(),
+        locked: storage.locked,
+    }
+}
+
+fn change_folder(storage: &Storage, chosen: PathBuf) -> Result<Folder, String> {
+    if storage.locked {
+        return Err("The folder is set by TODAYNOTES_DIR".into());
+    }
+    folder::save(&storage.setting, &storage.default, &chosen)?;
+    *storage.root.write().expect("folder lock") = chosen;
+    Ok(describe(storage))
 }
 
 #[tauri::command]
-fn read_note(root: State<Root>, path: String) -> Result<Option<String>, String> {
-    notes::read(&root.0, &path)
+fn notes_folder(storage: State<Storage>) -> Folder {
+    describe(&storage)
+}
+
+// The page cannot name a folder: it only comes from the system's folder picker.
+// Async, because a blocking dialog must not run on the main thread.
+#[tauri::command]
+async fn choose_folder(
+    window: WebviewWindow,
+    storage: State<'_, Storage>,
+) -> Result<Option<Folder>, String> {
+    match dialog::pick_folder(&window, &storage.root()).await? {
+        Some(path) => change_folder(&storage, path).map(Some),
+        None => Ok(None),
+    }
 }
 
 #[tauri::command]
-fn write_note(root: State<Root>, path: String, content: String) -> Result<(), String> {
-    notes::write(&root.0, &path, &content)
+fn use_default_folder(storage: State<Storage>) -> Result<Folder, String> {
+    change_folder(&storage, storage.default.clone())
+}
+
+/// Saves a copy wherever the user picks. Returns the path, or None if cancelled.
+#[tauri::command]
+async fn save_as(
+    window: WebviewWindow,
+    name: String,
+    ext: String,
+    content: String,
+) -> Result<Option<String>, String> {
+    let kind = match ext.as_str() {
+        "txt" => "Plain text",
+        "md" => "Markdown",
+        "html" => "HTML",
+        _ => return Err(format!("Unknown format: {ext}")),
+    };
+    let file_name = format!("{name}.{ext}");
+    let Some(path) = dialog::pick_save_file(&window, &file_name, kind, &ext).await? else {
+        return Ok(None);
+    };
+    notes::write_atomic(&path, &content)
+        .map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    Ok(Some(path.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+fn list_notes(storage: State<Storage>) -> Vec<String> {
+    notes::list(&storage.root())
+}
+
+#[tauri::command]
+fn read_note(storage: State<Storage>, path: String) -> Result<Option<String>, String> {
+    notes::read(&storage.root(), &path)
+}
+
+#[tauri::command]
+fn write_note(storage: State<Storage>, path: String, content: String) -> Result<(), String> {
+    notes::write(&storage.root(), &path, &content)
 }
 
 // Async so that searching many files never blocks the window.
 #[tauri::command]
-async fn search_notes(root: State<'_, Root>, query: String) -> Result<Vec<notes::Hit>, String> {
-    Ok(notes::search(&root.0, &query))
+async fn search_notes(storage: State<'_, Storage>, query: String) -> Result<Vec<notes::Hit>, String> {
+    Ok(notes::search(&storage.root(), &query))
 }
 
 pub fn run() {
@@ -45,19 +133,24 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            let default = app.path().document_dir()?.join("TodayNotes");
+            let setting = app.path().app_config_dir()?.join("folder.txt");
             // TODAYNOTES_DIR points the app at another folder, e.g. for testing.
-            let root = match std::env::var_os("TODAYNOTES_DIR") {
-                Some(dir) => PathBuf::from(dir),
-                None => app.path().document_dir()?.join("TodayNotes"),
-            };
-            app.manage(Root(root));
+            let forced = std::env::var_os("TODAYNOTES_DIR").map(PathBuf::from);
+            let locked = forced.is_some();
+            let root = forced.unwrap_or_else(|| folder::load(&setting, &default));
+            app.manage(Storage { root: RwLock::new(root), default, setting, locked });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             list_notes,
             read_note,
             write_note,
-            search_notes
+            search_notes,
+            notes_folder,
+            choose_folder,
+            use_default_folder,
+            save_as
         ])
         .run(tauri::generate_context!())
         .expect("error while running TodayNotes");
