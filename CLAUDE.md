@@ -21,7 +21,7 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 |---|---|---|
 | App executable | 3.5 MB | installer under 10 MB |
 | Installer (unsigned; silent per-user install succeeded) | 1.3 MB | under 10 MB |
-| Idle private working set, 7 processes | 73 to 95 MB; one later 15 s run, in which MD mode was also opened, read 107 MB | under 100 MB |
+| Idle private working set, 7 processes | 73 to 107 MB across runs, mostly 87 to 95 MB | under 100 MB, not always met |
 | Idle private bytes (committed memory), same runs | 127 to 167 MB | the target above is not met by this measure |
 | Window shown after launch | 0.9 to 1.3 s; 1.7 s on the first ever launch | under 1 s, not reliably met |
 | Idle CPU | 0 s over 10 s in the final three runs | about 0% |
@@ -35,6 +35,7 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 - Strikethrough is Ctrl+T (also Ctrl+Shift+X). Formatting applies to the selection or the word at the cursor.
 - Deleting a block cannot be undone, so a block with text needs a second click.
 - Renamed from StickyNotes to TodayNotes on 29 November 2026 (identifier `local.todaynotes`, GitHub repo `today-notes`). The local project folder kept its old name.
+- The icon source is `app-icon.svg` (the user chose the "night sticky" design). Regenerate with `npx tauri icon app-icon.svg`, then delete the `android` and `ios` icon folders. The installer uses the same icon (`bundle.windows.nsis.installerIcon`).
 - Not yet checked by hand: the midnight rollover, dragging the window by its title bar, and remembering window size between launches.
 
 ## Goal
