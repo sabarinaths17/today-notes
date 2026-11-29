@@ -1,0 +1,203 @@
+# CLAUDE.md: Sticky Notes App
+
+Instructions for this project only.
+
+## Status: first version (0.1.0) built and installed
+
+The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
+
+### Code map
+
+| Path | Contents |
+|---|---|
+| `src/editor/` | Notes elements (`syntax`, `rules`, `commands`, `notes`) and the terminal editor (`code`) |
+| `src/lib/` | File naming and blocks, autosave, Tauri bridge |
+| `src/ui/` | Day page and blocks, sidebar, icons |
+| `src-tauri/src/notes.rs` | File storage and search |
+
+### Measured on the release build, 29 November 2026
+
+| Measure | Result | Target |
+|---|---|---|
+| App executable | 3.5 MB | installer under 10 MB |
+| Installer (unsigned; silent per-user install succeeded) | 1.3 MB | under 10 MB |
+| Idle private working set, 7 processes | 73 to 95 MB; one later 15 s run, in which MD mode was also opened, read 107 MB | under 100 MB |
+| Idle private bytes (committed memory), same runs | 127 to 167 MB | the target above is not met by this measure |
+| Window shown after launch | 0.9 to 1.3 s; 1.7 s on the first ever launch | under 1 s, not reliably met |
+| Idle CPU | 0 s over 10 s in the final three runs | about 0% |
+
+### Notes for later work
+
+- The browser preview below 768 px wide pretends to be Android, which changes how CodeMirror receives Enter. Test typing at desktop width or in the real app.
+- Android key handling in Notes mode is untested.
+- CodeMirror runs transaction filters from last listed to first; the order in `src/editor/rules.ts` depends on this.
+- The window starts hidden and the page shows it, so window-state restores only size, position and maximised state.
+- Strikethrough is Ctrl+T (also Ctrl+Shift+X). Formatting applies to the selection or the word at the cursor.
+- Deleting a block cannot be undone, so a block with text needs a second click.
+- The installed copy has not been opened or uninstalled as a test.
+- Not yet checked by hand: the midnight rollover, dragging the window by its title bar, and remembering window size between launches.
+
+## Goal
+
+A modern, minimal clone of Windows Sticky Notes with Markdown-style writing tools, daily notes and three modes (Notes, HTML, MD). Windows first. Android is a possible later target, so avoid choices that rule it out, but do not build for it now.
+
+## Priorities
+
+1. Very low RAM use and small install size.
+2. Fast start and instant typing.
+3. Clean, minimal design.
+
+## Stack
+
+- **Tauri 2** (Rust backend, the system's WebView2), so no browser is bundled.
+- **Plain TypeScript** with no UI framework.
+- **CodeMirror 6** as the editor, loading only the extensions that are needed.
+- **Plain files on disk** for storage, with no database.
+
+Targets, to be measured on a release build and reported honestly:
+
+| Measure | Target |
+|---|---|
+| Installer size | under 10 MB |
+| Idle private memory, all app processes including WebView2 | under 100 MB |
+| Cold start | under 1 second |
+| Idle CPU | about 0% |
+
+WebView2 sets a floor on memory use. If much lower memory is required, a native toolkit is needed, and the editor takes considerably more work.
+
+## Sticky Notes baseline
+
+- Compact, resizable note window that remembers its size and position.
+- Autosave, with no Save button.
+- Bold (Ctrl+B), italic (Ctrl+I), underline (Ctrl+U) and strikethrough.
+- Search across all notes.
+- Always-on-top (pin) toggle.
+
+## Views
+
+- **Condensed view:** sticky-note size. This is the everyday view.
+- **Full-screen view:** comprehensive layout with the sidebar and a wider editor.
+- One control switches between them. Every feature works in both.
+
+## Modes
+
+A mode switcher offers **Notes** (default), **HTML** and **MD**.
+
+### Notes mode (default)
+
+The writing tools below apply here.
+
+### HTML mode
+
+- Looks like a terminal: monospace font, dark console styling, syntax highlighting.
+- Code is organised in blocks. Each block has a horizontal tab bar as its header.
+- The first block exists and is open by default. The user enters code, scrolls down, adds the next block, and so on, in one vertically scrolling page.
+
+### MD mode
+
+- A separate mode for Markdown files, with the same block layout.
+
+### Blocks in Notes mode
+
+Notes follow the same block format: the first note block is open by default, and more can be added below it in the same day's page.
+
+## Writing tools (Notes mode)
+
+| Input | Result |
+|---|---|
+| Ctrl+L | Checkbox on the current line |
+| Ctrl+. | Bullet point on the current line |
+| `- ` or `* ` at line start | Bullet point |
+| `1. ` at line start | Numbered item |
+| `# ` to `###### ` at line start | Heading H1 to H6 |
+| `---` on its own line, then Enter | Horizontal divider |
+| Tab / Shift+Tab | Indent / outdent |
+
+### List behaviour (follows Obsidian)
+
+- Tab indents bullets, numbered items and checkboxes to any depth.
+- Enter on a list item that has text creates the next item of the same type at the same indent. A new checkbox is unchecked.
+- Numbered lists continue automatically and renumber when items are added, removed or moved. Each indent level is numbered separately.
+- Enter on an empty item outdents it one level. At the top level it removes the marker.
+- Backspace at the start of an item removes the marker and leaves plain text. A further Backspace behaves normally.
+- Clicking a checkbox toggles it.
+
+### Permanent elements
+
+- Once an element is created (checkbox, bullet, number, heading, divider), it stays rendered.
+- **There is no live-preview editing.** Moving the cursor onto an element never reveals its Markdown syntax.
+- To change an element's type or heading level, the user deletes it and creates a new one, as on a physical sticky note.
+- Text inside an element stays editable. Undo (Ctrl+Z) works as usual.
+
+## Daily notes
+
+- On launch, the app opens **today's note**, titled automatically with today's date.
+- If today's note does not exist, the app creates it.
+- If the app is still running at midnight, it moves to the new day's note when next used.
+- Earlier notes remain available from the sidebar.
+
+## Sidebar
+
+- Opened and closed with a hamburger icon at the top left. Collapsible.
+- Shows every earlier file from all three modes, in this structure:
+
+```text
+Notes/
+  2026/
+    NOV/
+      28-11-26
+      29-11-26
+HTML/
+  2026/
+    NOV/
+      29-11-26
+MD/
+  2026/
+    NOV/
+      29-11-26
+```
+
+- Order: mode, then year, then month, then date.
+- Month folders use three capital letters: JAN, FEB, MAR, APR, MAY, JUN, JUL, AUG, SEP, OCT, NOV, DEC.
+- Years, months and dates are listed in ascending order. Months follow calendar order, not alphabetical order.
+- Date files use **DD-MM-YY** (for example `29-11-26`).
+- Folders expand and collapse. Today's file is highlighted.
+
+## Storage
+
+- The folders on disk mirror the sidebar structure.
+- Files are `.md` for Notes and MD modes, and `.html` for HTML mode, readable in any editor.
+- Default location: a `StickyNotes` folder in the user's Documents.
+- Writes are debounced and safe against a crash (write to a temporary file, then rename).
+- The app works fully offline, with no accounts and no telemetry.
+
+## Themes
+
+- **Light:** based on Claude's warm off-white background (about `#FAF9F5`), dark warm-grey text and a terracotta accent (about `#D97757`).
+- **Dark:** designed for this app; a warm charcoal with the same accent.
+- A toggle switches themes. The first launch follows the Windows setting.
+- HTML mode keeps its terminal look in both themes.
+
+## Design
+
+Modern and minimal: generous spacing, few controls, no decoration that costs memory or startup time. Use system fonts unless there is a clear reason to bundle one.
+
+## Working rules
+
+- Check each new dependency against the size and memory targets before adding it.
+- Test list, numbering, indent and permanent-element behaviour with automated tests.
+- Verify in the running app before reporting a feature as done.
+
+## Decisions
+
+Defaults the user accepted when building started.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Date file name: `29-11-26` or `29-NOV-26`? | `29-11-26` |
+| 2 | Does "blocks with horizontal tabs" mean stacked blocks down the page, or a tab strip across the top? | Stacked blocks |
+| 3 | Does HTML mode need a rendered preview? | No, code only |
+| 4 | How should MD mode differ from Notes mode? | Raw Markdown in the terminal style |
+| 5 | Can earlier days be edited, or only viewed? | Editable |
+| 6 | Include Sticky Notes colours, images and multiple floating windows? | Not in the first version |
+| 7 | App name? | StickyNotes |
