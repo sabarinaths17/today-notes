@@ -1,4 +1,4 @@
-# CLAUDE.md: Sticky Notes App
+# CLAUDE.md: TodayNotes
 
 Instructions for this project only.
 
@@ -34,7 +34,7 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 - The window starts hidden and the page shows it, so window-state restores only size, position and maximised state.
 - Strikethrough is Ctrl+T (also Ctrl+Shift+X). Formatting applies to the selection or the word at the cursor.
 - Deleting a block cannot be undone, so a block with text needs a second click.
-- The installed copy has not been opened or uninstalled as a test.
+- Renamed from StickyNotes to TodayNotes on 29 November 2026 (identifier `local.todaynotes`, GitHub repo `today-notes`). The local project folder kept its old name.
 - Not yet checked by hand: the midnight rollover, dragging the window by its title bar, and remembering window size between launches.
 
 ## Goal
@@ -167,7 +167,7 @@ MD/
 
 - The folders on disk mirror the sidebar structure.
 - Files are `.md` for Notes and MD modes, and `.html` for HTML mode, readable in any editor.
-- Default location: a `StickyNotes` folder in the user's Documents.
+- Default location: a `TodayNotes` folder in the user's Documents.
 - Writes are debounced and safe against a crash (write to a temporary file, then rename).
 - The app works fully offline, with no accounts and no telemetry.
 
@@ -200,4 +200,4 @@ Defaults the user accepted when building started.
 | 4 | How should MD mode differ from Notes mode? | Raw Markdown in the terminal style |
 | 5 | Can earlier days be edited, or only viewed? | Editable |
 | 6 | Include Sticky Notes colours, images and multiple floating windows? | Not in the first version |
-| 7 | App name? | StickyNotes |
+| 7 | App name? | TodayNotes |
