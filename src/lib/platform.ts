@@ -10,6 +10,12 @@ export interface Hit {
   line: string;
 }
 
+export interface Folder {
+  path: string;
+  is_default: boolean;
+  locked: boolean;
+}
+
 export const inApp = "__TAURI_INTERNALS__" in window;
 
 const KEY = "note:";
@@ -36,6 +42,34 @@ export const store = inApp
           return line === undefined ? [] : [{ path, line: line.trim() }];
         });
       },
+    };
+
+const WEB_FOLDER: Folder = { path: "Browser storage (preview)", is_default: true, locked: true };
+
+/** The folder notes are kept in. Only the system's folder picker can change it. */
+export const folders = inApp
+  ? {
+      current: () => invoke<Folder>("notes_folder"),
+      choose: () => invoke<Folder | null>("choose_folder"),
+      useDefault: () => invoke<Folder>("use_default_folder"),
+    }
+  : {
+      current: async () => WEB_FOLDER,
+      choose: async (): Promise<Folder | null> => null,
+      useDefault: async () => WEB_FOLDER,
+    };
+
+/** Saves a copy of a note. Resolves to where it went, or null if cancelled. */
+export const saveAs = inApp
+  ? (name: string, ext: string, content: string) =>
+      invoke<string | null>("save_as", { name, ext, content })
+  : async (name: string, ext: string, content: string): Promise<string | null> => {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([content]));
+      link.download = `${name}.${ext}`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      return link.download;
     };
 
 export const appWindow = inApp ? getCurrentWindow() : null;

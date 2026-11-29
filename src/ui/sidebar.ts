@@ -4,11 +4,20 @@ import { MODES, buildTree, parsePath } from "../lib/files";
 import { store } from "../lib/platform";
 import { el, icon } from "./dom";
 
-export function createSidebar(open: (path: string) => void, today: () => string[]) {
+export function createSidebar(
+  open: (path: string) => void,
+  today: () => string[],
+  actions: { label: string; title: string; run: () => void }[],
+) {
   const search = el("input", { type: "search", placeholder: "Search all notes", className: "search" });
   search.setAttribute("aria-label", "Search all notes");
   const body = el("nav", { className: "tree" });
-  const dom = el("aside", { className: "sidebar" }, search, body);
+  const bar = el("div", { className: "actions" }, ...actions.map(({ label, title, run }) => {
+    const button = el("button", { type: "button", className: "action", title }, label);
+    button.addEventListener("click", run);
+    return button;
+  }));
+  const dom = el("aside", { className: "sidebar" }, search, body, bar);
 
   // Folders the user has toggled; others follow the default (open if they hold the current file).
   const toggled = new Map<string, boolean>();

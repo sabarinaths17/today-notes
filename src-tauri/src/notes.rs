@@ -55,19 +55,23 @@ pub fn read(root: &Path, rel: &str) -> Result<Option<String>, String> {
     }
 }
 
-/// Writes to a temporary file and renames it, so a crash never leaves half a note.
-pub fn write(root: &Path, rel: &str, content: &str) -> Result<(), String> {
-    let path = resolve(root, rel)?;
-    let fail = |e: std::io::Error| format!("Could not save {rel}: {e}");
-    fs::create_dir_all(path.parent().expect("note path has a parent")).map_err(fail)?;
-    let mut tmp = path.clone().into_os_string();
+/// Writes to a temporary file and renames it, so a crash never leaves half a file.
+pub fn write_atomic(path: &Path, content: &str) -> std::io::Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    let mut file = fs::File::create(&tmp).map_err(fail)?;
-    file.write_all(content.as_bytes()).map_err(fail)?;
-    file.sync_all().map_err(fail)?;
+    let mut file = fs::File::create(&tmp)?;
+    file.write_all(content.as_bytes())?;
+    file.sync_all()?;
     drop(file);
-    fs::rename(&tmp, &path).map_err(fail)
+    fs::rename(&tmp, path)
+}
+
+pub fn write(root: &Path, rel: &str, content: &str) -> Result<(), String> {
+    write_atomic(&resolve(root, rel)?, content).map_err(|e| format!("Could not save {rel}: {e}"))
 }
 
 fn entries(dir: &Path) -> impl Iterator<Item = (String, PathBuf)> {
