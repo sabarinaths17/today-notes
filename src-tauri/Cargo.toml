@@ -1,10 +1,10 @@
 [package]
-name = "stickynotes"
+name = "todaynotes"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "stickynotes_lib"
+name = "todaynotes_lib"
 crate-type = ["rlib"]
 
 [build-dependencies]

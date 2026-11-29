@@ -1,4 +1,4 @@
-# StickyNotes
+# TodayNotes
 
 A small daily-notes app for Windows with checkboxes, lists, headings and dividers, plus terminal-style HTML and Markdown modes.
 
@@ -48,8 +48,8 @@ Bold, italic, underline and strikethrough apply to the selected text, or to the 
 
 ## Where notes are kept
 
-`Documents\StickyNotes\<Mode>\<Year>\<MMM>\<DD-MM-YY>.md` (`.html` in HTML mode). Blocks within a day are separated by a `<!-- block -->` line.
+`Documents\TodayNotes\<Mode>\<Year>\<MMM>\<DD-MM-YY>.md` (`.html` in HTML mode). Blocks within a day are separated by a `<!-- block -->` line.
 
-Set the `STICKYNOTES_DIR` environment variable to use a different folder.
+Set the `TODAYNOTES_DIR` environment variable to use a different folder.
 
 The app reads a file when you open it. Changes made to that file by another program while it is open are overwritten by your next edit.

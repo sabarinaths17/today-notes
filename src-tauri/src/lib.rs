@@ -45,10 +45,10 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            // STICKYNOTES_DIR points the app at another folder, e.g. for testing.
-            let root = match std::env::var_os("STICKYNOTES_DIR") {
+            // TODAYNOTES_DIR points the app at another folder, e.g. for testing.
+            let root = match std::env::var_os("TODAYNOTES_DIR") {
                 Some(dir) => PathBuf::from(dir),
-                None => app.path().document_dir()?.join("StickyNotes"),
+                None => app.path().document_dir()?.join("TodayNotes"),
             };
             app.manage(Root(root));
             Ok(())
@@ -60,5 +60,5 @@ pub fn run() {
             search_notes
         ])
         .run(tauri::generate_context!())
-        .expect("error while running StickyNotes");
+        .expect("error while running TodayNotes");
 }

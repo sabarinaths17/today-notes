@@ -140,7 +140,7 @@ mod tests {
 
     #[test]
     fn writes_reads_lists_and_searches() {
-        let root = std::env::temp_dir().join(format!("stickynotes-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("todaynotes-test-{}", std::process::id()));
         let path = "Notes/2026/NOV/29-11-26.md";
         assert_eq!(read(&root, path).unwrap(), None);
         write(&root, path, "first").unwrap();

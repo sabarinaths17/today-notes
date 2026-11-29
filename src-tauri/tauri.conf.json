@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "StickyNotes",
+  "productName": "TodayNotes",
   "version": "0.1.0",
-  "identifier": "local.stickynotes.app",
+  "identifier": "local.todaynotes",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "StickyNotes",
+        "title": "TodayNotes",
         "width": 380,
         "height": 480,
         "minWidth": 320,
