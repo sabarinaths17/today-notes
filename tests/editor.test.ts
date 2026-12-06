@@ -1,9 +1,9 @@
 import { history, undo } from "@codemirror/commands";
 import { EditorState, StateCommand } from "@codemirror/state";
 import { describe, expect, test } from "vitest";
-import { backspace, deleteForward, enter, format, indent, makeBullet, makeTask, outdent } from "../src/editor/commands";
+import { backspace, deleteForward, enter, format, indent, link, makeBullet, makeTask, outdent } from "../src/editor/commands";
 import { pendingDivider, permanentElements } from "../src/editor/rules";
-import { parseInline, parseLine } from "../src/editor/syntax";
+import { normalizeUrl, parseInline, parseLine } from "../src/editor/syntax";
 
 /** An editor without a window. "|" in the text marks the cursor; two mark a selection. */
 function editor(marked: string) {
@@ -247,5 +247,56 @@ describe("permanent elements", () => {
 
   test("a selection delete never joins raw syntax onto text", () => {
     expect(editor("ab|c\n|- d").cut().state.doc.toString()).toBe("abd");
+  });
+});
+
+describe("links", () => {
+  test("a link shows its text and hides the address", () => {
+    const [span] = parseInline("see [docs](https://example.com/a_b_c) now");
+    expect(span).toMatchObject({ type: "link", url: "https://example.com/a_b_c", contentFrom: 5, contentTo: 9 });
+    // The _b_ inside the address is not read as italic.
+    expect(parseInline("[docs](https://example.com/a_b_c)").map((s) => s.type)).toEqual(["link"]);
+  });
+
+  test("task boxes, images and unsafe addresses are not links", () => {
+    expect(parseInline("- [ ] task")).toEqual([]);
+    expect(parseInline("![pic](https://example.com/p.png)")).toEqual([]);
+    expect(parseInline("[x](file:///C:/secret)")).toEqual([]);
+    expect(parseInline("[x](javascript:alert(1))")).toEqual([]);
+  });
+
+  test("addresses are cleaned up or refused", () => {
+    expect(normalizeUrl(" https://a.com/x ")).toBe("https://a.com/x");
+    expect(normalizeUrl("example.com/page")).toBe("https://example.com/page");
+    expect(normalizeUrl("me@example.com")).toBe("mailto:me@example.com");
+    expect(normalizeUrl("https://a.com/f(1)")).toBe("https://a.com/f%281%29");
+    for (const bad of ["", "hello", "C:\Windows", "file:///x", "javascript:alert(1)", "a b.com"]) {
+      expect(normalizeUrl(bad)).toBeNull();
+    }
+  });
+
+  test("Ctrl+K style command links the selection, the word, or the address itself", () => {
+    expect(editor("say |hello| there").run(link("example.com")).state.doc.toString())
+      .toBe("say [hello](https://example.com) there");
+    expect(editor("say hel|lo there").run(link("example.com")).state.doc.toString())
+      .toBe("say [hello](https://example.com) there");
+    expect(editor("|").run(link("https://a.com")).state.doc.toString()).toBe("[https://a.com](https://a.com)");
+    expect(editor("|x|").run(link("nonsense")).handled).toBe(false);
+  });
+
+  test("the list marker stays outside the link", () => {
+    expect(editor("|- hello|").run(link("example.com")).state.doc.toString())
+      .toBe("- [hello](https://example.com)");
+    expect(editor("|## Title|").run(link("example.com")).state.doc.toString())
+      .toBe("## [Title](https://example.com)");
+  });
+
+  test("linking inside a link changes where it goes", () => {
+    expect(editor("[he|llo](https://a.com)").run(link("https://b.com")).state.doc.toString())
+      .toBe("[hello](https://b.com)");
+  });
+
+  test("emptying a link's text removes the whole link", () => {
+    expect(editor("[a|](https://a.com)").run(backspace).state.doc.toString()).toBe("");
   });
 });

@@ -1,7 +1,7 @@
 /** Keyboard behaviour for Notes mode, following Obsidian. */
 import { EditorSelection, Line, StateCommand, findClusterBreak } from "@codemirror/state";
 import { hiddenPrefix } from "./rules";
-import { LineInfo, Span, isList, parseInline, parseLine } from "./syntax";
+import { FormatType, LineInfo, Span, isList, normalizeUrl, parseInline, parseLine } from "./syntax";
 
 type Target = Parameters<StateCommand>[0];
 
@@ -199,7 +199,7 @@ const makeElement = (marker: string): StateCommand => (target) => {
 export const makeTask = makeElement("- [ ] ");
 export const makeBullet = makeElement("- ");
 
-const MARKERS: Record<Span["type"], [string, string]> = {
+const MARKERS: Record<FormatType, [string, string]> = {
   bold: ["**", "**"],
   italic: ["*", "*"],
   strike: ["~~", "~~"],
@@ -207,7 +207,7 @@ const MARKERS: Record<Span["type"], [string, string]> = {
 };
 
 /** Toggles formatting on the selection, or on the word at the cursor. */
-export const format = (type: Span["type"]): StateCommand => (target) => {
+export const format = (type: FormatType): StateCommand => (target) => {
   const { state, dispatch } = target;
   let { from, to } = state.selection.main;
   if (from === to) {
@@ -249,4 +249,32 @@ export const format = (type: Span["type"]): StateCommand => (target) => {
     userEvent: "input.format",
   }));
   return true;
+};
+
+/**
+ * Turns the selection, or the word at the cursor, into a link to the address. Inside an
+ * existing link it changes where that link goes. With no text to use, the address
+ * becomes the text. Returns false when the address is not a web or mail address.
+ */
+export const link = (address: string): StateCommand => (target) => {
+  const url = normalizeUrl(address);
+  if (!url) return false;
+  const { state } = target;
+  let { from, to } = state.selection.main;
+  const line = state.doc.lineAt(from);
+  if (to > line.to) return false;
+  const existing = parseInline(line.text).find(
+    (s) => s.type === "link" && s.from <= from - line.from && s.to >= to - line.from,
+  );
+  if (existing) return edit(target, "input.link", line.from + existing.contentTo + 2, line.from + existing.to - 1, url);
+  if (from === to) {
+    const word = state.wordAt(from);
+    if (word && word.to <= line.to) ({ from, to } = word);
+  }
+  // A list marker or heading mark is not part of the text, so it stays outside the link.
+  from = Math.max(from, line.from + elementAt(state, line).prefix);
+  to = Math.max(to, from);
+  const text = state.sliceDoc(from, to).trim() || url;
+  const insert = `[${text.replace(/[\][]/g, "")}](${url})`;
+  return edit(target, "input.link", from, to, insert);
 };

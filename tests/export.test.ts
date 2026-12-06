@@ -62,3 +62,17 @@ describe("save as, code modes", () => {
     expect(body(await exportNote("MD", "d", "# T\n\n`x`", "html"))).toBe("<h1>T</h1>\n<p><code>x</code></p>");
   });
 });
+
+describe("links in a saved copy", () => {
+  const text = "Read [the *docs*](https://example.com/a?x=1&y=2) today";
+  test("plain text keeps the address after the words", async () => {
+    expect(await exportNote("Notes", "d", text, "txt")).toBe("Read the docs (https://example.com/a?x=1&y=2) today\n");
+  });
+  test("HTML makes a real link", async () => {
+    const html = await exportNote("Notes", "d", text, "html");
+    expect(html).toContain('<a href="https://example.com/a?x=1&amp;y=2">the <em>docs</em></a>');
+  });
+  test("Markdown keeps the source", async () => {
+    expect(await exportNote("Notes", "d", text, "md")).toBe(text + "\n");
+  });
+});

@@ -1,4 +1,5 @@
 /** The small windows: "Save as", Settings and the shortcut list. */
+import { normalizeUrl } from "../editor/syntax";
 import { FORMATS, Format } from "../lib/export";
 import { Folder, folders } from "../lib/platform";
 import { el, iconButton } from "./dom";
@@ -30,6 +31,8 @@ export function createSaveAs(save: (format: Format) => void) {
 const SHORTCUTS: [string, string][] = [
   ["Ctrl+B / I / U", "Bold, italic, underline"],
   ["Ctrl+T", "Strikethrough"],
+  ["Ctrl+K", "Link: select text first, or paste an address over it"],
+  ["Ctrl+click", "Open a link while editing (a click opens it in read-only view)"],
   ["Ctrl+L", "Checkbox on this line"],
   ["Ctrl+.", "Bullet on this line"],
   ["Tab / Shift+Tab", "Indent / outdent a list item"],
@@ -48,6 +51,36 @@ const TYPING: [string, string][] = [
   ["# to ###### then space", "Heading 1 to 6"],
   ["--- then Enter", "Divider"],
 ];
+
+/** Asks for an address. `apply` gets the cleaned-up address. */
+export function createLink(apply: (url: string) => void) {
+  const input = el("input", { type: "text", className: "search", placeholder: "https://example.com", autocomplete: "off", spellcheck: false });
+  input.setAttribute("aria-label", "Web or mail address");
+  const message = el("p", { className: "message" });
+  message.setAttribute("role", "status");
+  const add = el("button", { type: "submit", className: "action" }, "Add link");
+  const form = el("form", { className: "row" }, input, add);
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const url = normalizeUrl(input.value);
+    if (!url) {
+      message.textContent = "Enter a web address such as https://example.com, or an email address.";
+      return;
+    }
+    dom.close();
+    apply(url);
+  });
+  const dom = modal("Add link", form,
+    el("p", { className: "note" }, "Select text first to use it as the link text."), message);
+  return {
+    open() {
+      input.value = "";
+      message.textContent = "";
+      dom.showModal();
+      input.focus();
+    },
+  };
+}
 
 export function createShortcuts() {
   const list = (rows: [string, string][]) => el("dl", { className: "keys" },

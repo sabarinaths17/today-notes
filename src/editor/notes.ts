@@ -1,11 +1,11 @@
 /** The Notes mode editor: permanent elements drawn over plain Markdown. */
-import { Extension, Prec, Range } from "@codemirror/state";
+import { Extension, Facet, Prec, Range } from "@codemirror/state";
 import {
   Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType, keymap,
 } from "@codemirror/view";
-import { backspace, deleteForward, enter, format, indent, makeBullet, makeTask, outdent } from "./commands";
+import { backspace, deleteForward, enter, format, indent, link, makeBullet, makeTask, outdent } from "./commands";
 import { hiddenPrefix, pendingDivider, permanentElements } from "./rules";
-import { parseInline, parseLine } from "./syntax";
+import { FormatType, normalizeUrl, parseInline, parseLine } from "./syntax";
 
 class MarkerWidget extends WidgetType {
   constructor(readonly kind: "bullet" | "number" | "task", readonly label: string) {
@@ -45,7 +45,13 @@ class DividerWidget extends WidgetType {
 }
 
 const hidden = Decoration.replace({});
-const inlineMarks = {
+
+/** What to do with a link that was clicked. The page supplies it. */
+export const linkOpener = Facet.define<(url: string) => void, (url: string) => void>({
+  combine: (values) => values[0] ?? (() => {}),
+});
+
+const inlineMarks: Record<FormatType, Decoration> = {
   bold: Decoration.mark({ class: "f-bold" }),
   italic: Decoration.mark({ class: "f-italic" }),
   strike: Decoration.mark({ class: "f-strike" }),
@@ -87,7 +93,10 @@ function build(view: EditorView) {
       for (const s of parseInline(line.text)) {
         if (s.from < prefix) continue;
         hide(line.from + s.from, line.from + s.contentFrom, hidden);
-        decorations.push(inlineMarks[s.type].range(line.from + s.contentFrom, line.from + s.contentTo));
+        const mark = s.type === "link"
+          ? Decoration.mark({ class: "f-link", attributes: { title: s.url!, "data-url": s.url! } })
+          : inlineMarks[s.type];
+        decorations.push(mark.range(line.from + s.contentFrom, line.from + s.contentTo));
         hide(line.from + s.contentTo, line.from + s.to, hidden);
       }
     }
@@ -133,10 +142,32 @@ const toggleCheckbox = EditorView.domEventHandlers({
   },
 });
 
+// A link opens on a plain click when the note is read-only, and on Ctrl+click while editing.
+const openLinks = EditorView.domEventHandlers({
+  click(event, view) {
+    const target = (event.target as HTMLElement).closest?.(".f-link") as HTMLElement | null;
+    if (!target?.dataset.url || event.button !== 0) return false;
+    if (!view.state.readOnly && !event.ctrlKey) return false;
+    event.preventDefault();
+    view.state.facet(linkOpener)(target.dataset.url);
+    return true;
+  },
+  // Pasting an address over selected text makes that text a link.
+  paste(event, view) {
+    const { from, to, empty } = view.state.selection.main;
+    const text = event.clipboardData?.getData("text/plain").trim() ?? "";
+    if (empty || !/^(https?:\/\/|mailto:)/i.test(text) || !normalizeUrl(text)) return false;
+    if (!link(text)({ state: view.state, dispatch: view.dispatch })) return false;
+    event.preventDefault();
+    return from !== to;
+  },
+});
+
 export const notesEditor: Extension = [
   permanentElements,
   elements,
   toggleCheckbox,
+  openLinks,
   EditorView.lineWrapping,
   Prec.high(keymap.of([
     { key: "Enter", run: enter, shift: enter },

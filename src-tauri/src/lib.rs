@@ -95,6 +95,33 @@ async fn save_as(
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
+/// Opens a web or mail address in the system's own program. Nothing else is opened, so a
+/// link in a note can never start a file or a program.
+#[tauri::command]
+fn open_link(url: String) -> Result<(), String> {
+    let lower = url.to_ascii_lowercase();
+    let allowed = lower.starts_with("http://")
+        || lower.starts_with("https://")
+        || lower.starts_with("mailto:");
+    let clean = url.len() <= 2048
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '"' | '^'));
+    if !allowed || !clean {
+        return Err("Only web and mail addresses can be opened".into());
+    }
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer.exe")
+            .arg(&url)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open the link: {e}"))
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Opening links is not supported on this system yet".into())
+    }
+}
+
 #[tauri::command]
 fn list_notes(storage: State<Storage>) -> Vec<String> {
     notes::list(&storage.root())
@@ -150,7 +177,8 @@ pub fn run() {
             notes_folder,
             choose_folder,
             use_default_folder,
-            save_as
+            save_as,
+            open_link
         ])
         .run(tauri::generate_context!())
         .expect("error while running TodayNotes");

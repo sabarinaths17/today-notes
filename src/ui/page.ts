@@ -3,9 +3,10 @@ import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Compartment, EditorState, Extension, Prec } from "@codemirror/state";
 import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { htmlEditor, markdownEditor } from "../editor/code";
-import { notesEditor } from "../editor/notes";
+import { linkOpener, notesEditor } from "../editor/notes";
 import { Mode, joinBlocks, splitBlocks } from "../lib/files";
 import { Palette, canPreview, previewDocument } from "../lib/preview";
+import { openLink } from "../lib/platform";
 import { el, icon, iconButton } from "./dom";
 
 const MODE_SETUP: Record<Mode, { editor: Extension; hint: string; tab: (n: number) => string }> = {
@@ -119,6 +120,7 @@ export class Page {
         extensions: [
           Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (this.add(block), true) }])),
           setup.editor,
+          linkOpener.of(openLink),
           this.lockSlot.of(lock(this.locked)),
           history(),
           drawSelection(),
@@ -181,9 +183,14 @@ export class Page {
     frame.addEventListener("load", () => {
       const inner = frame.contentDocument;
       if (!inner) return;
-      // Links go nowhere: the app never navigates away from the page.
+      // The app itself never navigates away from the page.
       inner.addEventListener("click", (e) => {
-        if ((e.target as Element).closest("a")) e.preventDefault();
+        const anchor = (e.target as Element).closest("a");
+        const href = anchor?.getAttribute("href") ?? "";
+        if (!anchor || href.startsWith("#")) return;
+        e.preventDefault();
+        // Only web and mail addresses leave the frame, and they open outside the app.
+        if (/^(https?:|mailto:)/i.test(href)) openLink(anchor.href);
       });
       frame.style.height = `${Math.max(inner.documentElement.scrollHeight, 120)}px`;
     });

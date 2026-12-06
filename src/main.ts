@@ -1,10 +1,11 @@
-import { format, makeBullet, makeTask } from "./editor/commands";
+import { format, link, makeBullet, makeTask } from "./editor/commands";
 import { Format, exportNote } from "./lib/export";
 import { MODES, Mode, notePath, parsePath } from "./lib/files";
+import type { EditorView } from "@codemirror/view";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { appWindow, saveAs, store } from "./lib/platform";
 import { createSaver } from "./lib/saver";
-import { createSaveAs, createSettings, createShortcuts } from "./ui/dialogs";
+import { createLink, createSaveAs, createSettings, createShortcuts } from "./ui/dialogs";
 import { el, icon, iconButton } from "./ui/dom";
 import { Page } from "./ui/page";
 import { createSidebar } from "./ui/sidebar";
@@ -311,6 +312,24 @@ function tool(content: Node | string, label: string, command: typeof makeTask) {
   });
   return button;
 }
+// The dialog takes focus, so the editor that was in use is remembered.
+let linkTarget: EditorView | null = null;
+const linkDialog = createLink((url) => {
+  const view = linkTarget;
+  if (!view) return;
+  link(url)(view);
+  view.focus();
+});
+function askLink() {
+  if (readOnly || parsePath(current)?.mode !== "Notes" || !page) return;
+  linkTarget = page.activeView;
+  linkDialog.open();
+}
+const linkButton = el("button", { type: "button", className: "icon", title: "Link (Ctrl+K)" }, icon("link"));
+linkButton.setAttribute("aria-label", "Link (Ctrl+K)");
+linkButton.addEventListener("mousedown", (e) => e.preventDefault());
+linkButton.addEventListener("click", askLink);
+
 const tools = el("div", { className: "tools" },
   tool(el("b", {}, "B"), "Bold (Ctrl+B)", format("bold")),
   tool(el("i", {}, "I"), "Italic (Ctrl+I)", format("italic")),
@@ -318,6 +337,7 @@ const tools = el("div", { className: "tools" },
   tool(el("s", {}, "S"), "Strikethrough (Ctrl+T)", format("strike")),
   tool(icon("task"), "Checkbox (Ctrl+L)", makeTask),
   tool(icon("bullet"), "Bullet (Ctrl+.)", makeBullet),
+  linkButton,
 );
 
 const app = el("div", { id: "app" },
@@ -337,6 +357,9 @@ addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
     e.preventDefault();
     openSaveAs();
+  } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+    e.preventDefault();
+    askLink();
   } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "e") {
     e.preventDefault();
     setReadOnly(!readOnly);
