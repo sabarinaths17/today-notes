@@ -1,7 +1,7 @@
 /** File naming, the sidebar tree and the block format. No DOM, no storage. */
 import { Language, isLanguage } from "./languages";
 
-export const MODES = ["Notes", "HTML", "Code", "MD"] as const;
+export const MODES = ["Code", "Notes", "HTML", "MD"] as const;
 export type Mode = (typeof MODES)[number];
 
 export const MONTHS = [
