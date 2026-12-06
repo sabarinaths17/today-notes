@@ -76,3 +76,18 @@ describe("links in a saved copy", () => {
     expect(await exportNote("Notes", "d", text, "md")).toBe(text + "\n");
   });
 });
+
+describe("Code blocks in a saved copy", () => {
+  const file = "<!-- block python -->\nprint('<hi>')\n<!-- block plain -->\n\n<!-- block json -->\n{\"a\": 1}\n";
+  test("plain text is the code one block after another", async () => {
+    expect(await exportNote("Code", "d", file, "txt")).toBe("print('<hi>')\n\n{\"a\": 1}\n");
+  });
+  test("Markdown fences each block with its language", async () => {
+    expect(await exportNote("Code", "d", file, "md")).toBe("```python\nprint('<hi>')\n```\n\n```json\n{\"a\": 1}\n```\n");
+  });
+  test("HTML escapes the code", async () => {
+    const html = await exportNote("Code", "d", file, "html");
+    expect(html).toContain("<pre><code>print('&lt;hi&gt;')</code></pre>");
+    expect(html).toContain("<h3>JSON</h3>");
+  });
+});

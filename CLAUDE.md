@@ -2,9 +2,9 @@
 
 Instructions for this project only.
 
-## Status: version 1.4.1 built
+## Status: version 2.3.0 built
 
-The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. Version 1.2.0 (6 December 2026) added a compact-size button, a global read-only view (Ctrl+E) and an eye button that shows the output of HTML and MD blocks; it was installed over 1.1.0 and launched the same day. Version 1.3.0 (6 December 2026) folds the title bar controls into a menu below 720 px wide and adds a keyboard shortcuts window. Version 1.4.0 (6 December 2026) added links in Notes (`[text](address)`, Ctrl+K). Version 1.4.1 (6 December 2026) lets Ctrl+L and Ctrl+. switch a bullet and a checkbox into each other. Versions 1.3.0, 1.4.0 and 1.4.1 were each installed over the one before and launched the same day; 1.4.1 is the version now installed, and each version has an installer attached to its GitHub release (v1.3.0, v1.4.0, v1.4.1). See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
+The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. Version 1.2.0 (6 December 2026) added a compact-size button, a global read-only view (Ctrl+E) and an eye button that shows the output of HTML and MD blocks; it was installed over 1.1.0 and launched the same day. Version 1.3.0 (6 December 2026) folds the title bar controls into a menu below 720 px wide and adds a keyboard shortcuts window. Version 1.4.0 (6 December 2026) added links in Notes (`[text](address)`, Ctrl+K). Version 1.4.1 (6 December 2026) lets Ctrl+L and Ctrl+. switch a bullet and a checkbox into each other. Versions 1.3.0, 1.4.0 and 1.4.1 were each installed over the one before and launched the same day; each version has an installer attached to its GitHub release (v1.3.0, v1.4.0, v1.4.1, v2.3.0). Version 2.3.0 (6 December 2026, the user asked for "v2.3") added a fourth mode, Code, next to HTML: plain code blocks with a per-block language picker and no output view. It was installed over 1.4.1, launched and found responding; Code mode was tried in the browser preview only, not by hand in the installed app. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
 
 ### Code map
 
@@ -46,6 +46,7 @@ For 1.1.0 only the sizes were measured again: executable 3.5 MB, installer 1.3 M
 - Deleting a block cannot be undone, so a block with text needs a second click.
 - Renamed from StickyNotes to TodayNotes on 29 November 2026 (identifier `local.todaynotes`, GitHub repo `today-notes`). The local project folder kept its old name.
 - The icon source is `app-icon.svg` (the user chose the "night sticky" design). Regenerate with `npx tauri icon app-icon.svg`, then delete the `android` and `ios` icon folders. The installer uses the same icon (`bundle.windows.nsis.installerIcon`).
+- Code mode languages are listed in `src/lib/languages.ts` and loaded on demand in `loadLanguage` (`src/editor/code.ts`): JavaScript, TypeScript and CSS come with the HTML editor already in the main bundle, JSON has its own small package, and the rest use `@codemirror/legacy-modes`, each a separate file (1 to 37 kB) fetched on first use. To add a language, add it to both places. The Rust file layout check (`MODES` in `notes.rs`) must list a new mode too.
 - Output view: which modes get the eye button is `canPreview` in `src/lib/preview.ts`. Output is shown in a frame with `sandbox="allow-same-origin"` (no scripts, and the CSP blocks them too), so HTML with scripts or remote images shows without them.
 - Title bar: `.quick` holds pin, theme, view, compact and info. Wide, it is inline; below 720 px it is a menu opened by `.more`. Button text comes from `setButton` in `src/main.ts` and only shows in the menu. The shortcut list is `SHORTCUTS` in `src/ui/dialogs.ts`: add new keys there.
 - Links: `link` span in `src/editor/syntax.ts` (`normalizeUrl` accepts only http, https and mailto), `link` command in `commands.ts`, opening through the `linkOpener` facet and the Rust `open_link` command, which starts `explorer.exe` with the address (Windows only). Other spans are not read inside a link's address. Opening a link in the real app was not tried by hand.
@@ -98,7 +99,7 @@ WebView2 sets a floor on memory use. If much lower memory is required, a native 
 
 ## Modes
 
-A mode switcher offers **Notes** (default), **HTML** and **MD**.
+A mode switcher offers **Notes** (default), **HTML**, **Code** and **MD**.
 
 ### Notes mode (default)
 
@@ -109,6 +110,12 @@ The writing tools below apply here.
 - Looks like a terminal: monospace font, dark console styling, syntax highlighting.
 - Code is organised in blocks. Each block has a horizontal tab bar as its header.
 - The first block exists and is open by default. The user enters code, scrolls down, adds the next block, and so on, in one vertically scrolling page.
+
+### Code mode
+
+- The same terminal look and blocks as HTML mode, but for any code: no output view (no eye button).
+- Each block has a language picker. A new block starts in the previous block's language.
+- Stored as `Code/<year>/<MON>/<DD-MM-YY>.txt`; every block starts with a `<!-- block language -->` line (`splitCode` and `joinCode` in `src/lib/files.ts`).
 
 ### MD mode
 
@@ -156,7 +163,7 @@ Notes follow the same block format: the first note block is open by default, and
 ## Sidebar
 
 - Opened and closed with a hamburger icon at the top left. Collapsible.
-- Shows every earlier file from all three modes, in this structure:
+- Shows every earlier file from all four modes, in this structure:
 
 ```text
 Notes/
@@ -183,7 +190,7 @@ MD/
 ## Storage
 
 - The folders on disk mirror the sidebar structure.
-- Files are `.md` for Notes and MD modes, and `.html` for HTML mode, readable in any editor.
+- Files are `.md` for Notes and MD modes, `.html` for HTML mode and `.txt` for Code mode, readable in any editor.
 - Default location: a `TodayNotes` folder in the user's Documents. Settings can choose another folder.
 - "Save as" writes a copy of the open day as `.txt`, `.md` or `.html`.
 - Writes are debounced and safe against a crash (write to a temporary file, then rename).

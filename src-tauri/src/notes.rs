@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-const MODES: [(&str, &str); 3] = [("Notes", "md"), ("HTML", "html"), ("MD", "md")];
+const MODES: [(&str, &str); 4] = [("Notes", "md"), ("HTML", "html"), ("Code", "txt"), ("MD", "md")];
 const MONTHS: [&str; 12] = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
@@ -110,7 +110,7 @@ pub fn search(root: &Path, query: &str) -> Vec<Hit> {
             let text = fs::read_to_string(root.join(&path)).ok()?;
             let line = text
                 .lines()
-                .filter(|l| l.trim() != "<!-- block -->")
+                .filter(|l| !l.trim().starts_with("<!-- block"))
                 .find(|l| l.to_lowercase().contains(&needle))?
                 .trim()
                 .chars()
@@ -130,6 +130,8 @@ mod tests {
     fn accepts_only_the_note_layout() {
         assert!(is_note_path("Notes/2026/NOV/29-11-26.md"));
         assert!(is_note_path("HTML/2026/NOV/29-11-26.html"));
+        assert!(is_note_path("Code/2026/NOV/29-11-26.txt"));
+        assert!(!is_note_path("Code/2026/NOV/29-11-26.md"));
         for bad in [
             "Notes/2026/NOV/29-11-26.html",
             "Notes/2026/Nov/29-11-26.md",

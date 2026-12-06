@@ -255,6 +255,13 @@ footer {
 #app:not([data-mode="Notes"]) .cm-gutters { background: #171b18; color: #59635c; border-right: 1px solid #2c342e; }
 #app:not([data-mode="Notes"]) .cm-line { padding: 0 8px; }
 #app:not([data-mode="Notes"]) .cm-placeholder { color: #59635c; }
+.lang {
+  margin: 0 4px 2px 0; padding: 0 4px; height: 22px; font: 12px "Cascadia Code", Consolas, monospace;
+  color: #9ccc7a; background: #171b18; border: 1px solid #2c342e; border-radius: 6px; cursor: pointer;
+  color-scheme: dark;
+}
+.lang:hover:enabled { border-color: #9ccc7a; }
+.lang:disabled { cursor: default; opacity: 0.6; }
 .cm-matchingBracket { background: #9ccc7a30; }
 
 @media (prefers-reduced-motion: reduce) {
