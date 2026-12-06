@@ -5,7 +5,7 @@ import {
 } from "@codemirror/view";
 import { backspace, deleteForward, enter, format, indent, link, makeBullet, makeTask, outdent } from "./commands";
 import { hiddenPrefix, pendingDivider, permanentElements } from "./rules";
-import { FormatType, normalizeUrl, parseInline, parseLine } from "./syntax";
+import { FormatType, isList, normalizeUrl, parseInline, parseLine } from "./syntax";
 
 class MarkerWidget extends WidgetType {
   constructor(readonly kind: "bullet" | "number" | "task", readonly label: string) {
@@ -66,6 +66,15 @@ function build(view: EditorView) {
     atomic.push(deco.range(from, to));
   };
   const { state } = view;
+  // Lines under a checked checkbox (deeper indent) are crossed off, but their own boxes stay as they are.
+  const crossed = new Set<number>();
+  let doneDepth = -1;
+  for (let n = 1; n <= state.doc.lines; n++) {
+    const info = parseLine(state.doc.line(n).text);
+    if (!isList(info.kind)) doneDepth = -1;
+    else if (doneDepth >= 0 && info.depth > doneDepth) crossed.add(n);
+    else doneDepth = info.kind === "task" && info.checked ? info.depth : -1;
+  }
   for (const { from, to } of view.visibleRanges) {
     for (let pos = from; pos <= to; ) {
       const line = state.doc.lineAt(pos);
@@ -81,7 +90,7 @@ function build(view: EditorView) {
         hide(line.from, line.from + prefix, hidden);
       } else if (info.kind !== "text") {
         decorations.push(Decoration.line({
-          class: info.kind === "task" && info.checked ? "item done" : "item",
+          class: (info.kind === "task" && info.checked) || crossed.has(line.number) ? "item done" : "item",
           attributes: { style: `--depth:${info.depth}` },
         }).range(line.from));
         const label = info.kind === "bullet" ? ["•", "◦", "▪"][info.depth % 3]
