@@ -1,6 +1,6 @@
 # TodayNotes
 
-A small daily-notes app for Windows with checkboxes, lists, headings and dividers, plus terminal-style HTML and Markdown modes.
+A small daily-notes app for Windows with checkboxes, lists, headings and dividers, plus terminal-style HTML, Code and Markdown modes.
 
 ## Run and build
 
@@ -77,4 +77,8 @@ Pin, theme, full-screen, compact size and a new **Keyboard shortcuts** (info) bu
 ## Links (1.4.0)
 
 In Notes mode, select text and press Ctrl+K (or the link button in the footer) and type a web or email address; the text becomes a link. Pasting an address over selected text does the same, and Ctrl+K inside a link changes where it goes. Links show as underlined text in the accent colour, with the address hidden like other Notes syntax. Ctrl+click opens one while editing; a plain click opens it in read-only view. Links in the output view of HTML and MD blocks open the same way. Only http, https and mailto addresses are accepted, and they open in the system's own browser or mail program. Save as turns links into `text (address)` in plain text and real links in HTML; Markdown keeps `[text](address)`.
+
+## Code mode (2.3.0)
+
+The footer now has four modes: Notes, HTML, Code and MD. **HTML** is unchanged: HTML blocks with the eye button that shows their output. **Code** has the same terminal look and blocks but no output view, and each block has its own language picker (plain text, JavaScript, TypeScript, JSON, CSS, Python, SQL, Shell, PowerShell, Rust, Go, C, C++, Java, C#, YAML). A new block starts in the language of the block before it. Highlighting for a language is fetched only when it is first used. Code days are stored in `Code/<year>/<MON>/<DD-MM-YY>.txt`, where each block starts with a line such as `<!-- block python -->`. Save as writes the code as written (`.txt`), fenced by language (`.md`) or in `<pre>` blocks (`.html`).
 

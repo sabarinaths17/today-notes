@@ -2,9 +2,10 @@
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
 import { Compartment, EditorState, Extension, Prec } from "@codemirror/state";
 import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
-import { htmlEditor, markdownEditor } from "../editor/code";
+import { codeEditor, htmlEditor, loadLanguage, markdownEditor } from "../editor/code";
 import { linkOpener, notesEditor } from "../editor/notes";
-import { Mode, joinBlocks, splitBlocks } from "../lib/files";
+import { Mode, joinBlocks, joinCode, splitBlocks, splitCode } from "../lib/files";
+import { LANGUAGES, Language, isLanguage } from "../lib/languages";
 import { Palette, canPreview, previewDocument } from "../lib/preview";
 import { openLink } from "../lib/platform";
 import { el, icon, iconButton } from "./dom";
@@ -12,6 +13,7 @@ import { el, icon, iconButton } from "./dom";
 const MODE_SETUP: Record<Mode, { editor: Extension; hint: string; tab: (n: number) => string }> = {
   Notes: { editor: notesEditor, hint: "Take a note…", tab: (n) => `Note ${n}` },
   HTML: { editor: htmlEditor, hint: "<!-- type HTML -->", tab: (n) => `block-${n}.html` },
+  Code: { editor: codeEditor, hint: "// type code", tab: (n) => `block-${n}` },
   MD: { editor: markdownEditor, hint: "# type Markdown", tab: (n) => `block-${n}.md` },
 };
 
@@ -19,6 +21,10 @@ interface Block {
   root: HTMLElement;
   label: HTMLElement;
   view: EditorView;
+  lang: Language;
+  /** Holds the block's highlighting, which is loaded after the block is made. */
+  langSlot: Compartment;
+  picker: HTMLSelectElement | null;
   peek: HTMLButtonElement | null;
   output: HTMLElement;
   /** Changes on every toggle, so a slow render never lands after the user switched back. */
@@ -41,10 +47,16 @@ export class Page {
       icon("plus"), "Add block");
     add.addEventListener("click", () => this.add());
     this.dom.append(this.list, add);
-    for (const content of splitBlocks(text)) this.insert(content, this.blocks.length);
+    const parts = mode === "Code"
+      ? splitCode(text)
+      : splitBlocks(text).map((content) => ({ lang: "plain" as Language, text: content }));
+    for (const part of parts) this.insert(part.text, this.blocks.length, part.lang);
   }
 
   get text() {
+    if (this.mode === "Code") {
+      return joinCode(this.blocks.map((b) => ({ lang: b.lang, text: b.view.state.doc.toString() })));
+    }
     return joinBlocks(this.blocks.map((b) => b.view.state.doc.toString()));
   }
 
@@ -56,7 +68,10 @@ export class Page {
   setReadOnly(on: boolean) {
     this.locked = on;
     this.dom.classList.toggle("readonly", on);
-    for (const { view } of this.blocks) view.dispatch({ effects: this.lockSlot.reconfigure(lock(on)) });
+    for (const { view, picker } of this.blocks) {
+      view.dispatch({ effects: this.lockSlot.reconfigure(lock(on)) });
+      if (picker) picker.disabled = on;
+    }
   }
 
   focus() {
@@ -73,13 +88,15 @@ export class Page {
   private add(after: Block | null = null) {
     if (this.locked) return;
     const index = after ? this.blocks.indexOf(after) + 1 : this.blocks.length;
-    const block = this.insert("", index);
+    // A new block starts in the language of the one before it.
+    const before = this.blocks[index - 1];
+    const block = this.insert("", index, before?.lang ?? "plain");
     block.view.focus();
     block.root.scrollIntoView({ block: "nearest" });
     this.onChange(this.text);
   }
 
-  private insert(content: string, index: number): Block {
+  private insert(content: string, index: number, lang: Language = "plain"): Block {
     const setup = MODE_SETUP[this.mode];
     const label = el("span");
     const chevron = icon("chevron");
@@ -108,10 +125,26 @@ export class Page {
       peek.setAttribute("aria-pressed", "false");
     }
 
+    let picker: HTMLSelectElement | null = null;
+    if (this.mode === "Code") {
+      picker = el("select", { className: "lang", title: "Language" },
+        ...LANGUAGES.map((l) => el("option", { value: l.id }, l.label)));
+      picker.setAttribute("aria-label", "Language");
+      picker.value = lang;
+      picker.disabled = this.locked;
+      picker.addEventListener("change", () => {
+        if (!isLanguage(picker!.value)) return;
+        this.setLanguage(block, picker!.value);
+        this.onChange(this.text);
+        block.view.focus();
+      });
+    }
+
+    const langSlot = new Compartment();
     const body = el("div", { className: "body" });
     const output = el("div", { className: "output" });
     const root = el("section", { className: "block" },
-      el("header", {}, tab, el("span", { className: "grow" }), ...(peek ? [peek] : []), remove),
+      el("header", {}, tab, el("span", { className: "grow" }), ...(picker ? [picker] : []), ...(peek ? [peek] : []), remove),
       body, output);
     const view = new EditorView({
       parent: body,
@@ -122,6 +155,7 @@ export class Page {
           setup.editor,
           linkOpener.of(openLink),
           this.lockSlot.of(lock(this.locked)),
+          langSlot.of([]),
           history(),
           drawSelection(),
           EditorState.tabSize.of(4),
@@ -137,17 +171,29 @@ export class Page {
     });
     // The cursor starts on the visible side of any element on the first line.
     view.dispatch({ selection: { anchor: 0 } });
-    const block: Block = { root, label, view, peek, output, token: 0 };
+    const block: Block = { root, label, view, lang, langSlot, picker, peek, output, token: 0 };
 
     tab.addEventListener("click", () => {
       const open = root.classList.toggle("closed") === false;
       tab.setAttribute("aria-expanded", String(open));
     });
 
+    if (lang !== "plain") this.setLanguage(block, lang, false);
     this.blocks.splice(index, 0, block);
     this.list.insertBefore(root, this.list.children[index] ?? null);
     this.relabel();
     return block;
+  }
+
+  /** Sets a Code block's language. Highlighting arrives a moment later, once it is loaded. */
+  private setLanguage(block: Block, lang: Language, announce = true) {
+    block.lang = lang;
+    if (announce && block.picker) block.picker.value = lang;
+    void loadLanguage(lang).then((extension) => {
+      // The user may have chosen again, or removed the block, while it loaded.
+      if (block.lang !== lang || !this.blocks.includes(block)) return;
+      block.view.dispatch({ effects: block.langSlot.reconfigure(extension) });
+    }, () => {});
   }
 
   /** Swaps a block between its code and its output. */

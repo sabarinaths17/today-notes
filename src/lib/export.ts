@@ -1,6 +1,7 @@
 /** Turns a day's file into plain text, Markdown or HTML for "Save as". */
 import { LineInfo, Span, isList, parseInline, parseLine, plainText } from "../editor/syntax";
-import { Mode, splitBlocks } from "./files";
+import { Mode, splitBlocks, splitCode } from "./files";
+import { languageLabel } from "./languages";
 
 export const FORMATS = [
   { ext: "txt", label: "Plain text (.txt)" },
@@ -131,7 +132,25 @@ ${body}
 </html>
 `;
 
+/** Code blocks are saved as written: text one after another, fenced in Markdown, in <pre> in HTML. */
+function exportCode(name: string, text: string, format: Format): string {
+  const blocks = splitCode(text)
+    .map((b) => ({ ...b, text: b.text.replace(/\n+$/, "") }))
+    .filter((b) => b.text.trim());
+  if (format === "txt") return withNewline(blocks.map((b) => b.text).join("\n\n"));
+  if (format === "md") {
+    return withNewline(blocks.map((b) => {
+      let fence = "```";
+      while (b.text.includes(fence)) fence += "`";
+      return `${fence}${b.lang === "plain" ? "" : b.lang}\n${b.text}\n${fence}`;
+    }).join("\n\n"));
+  }
+  return htmlDocument(name, blocks.map((b) =>
+    `<h3>${escape(languageLabel(b.lang))}</h3>\n<pre><code>${escape(b.text)}</code></pre>`).join("\n"));
+}
+
 export async function exportNote(mode: Mode, name: string, text: string, format: Format): Promise<string> {
+  if (mode === "Code") return exportCode(name, text, format);
   const source = merge(text);
   if (mode === "Notes") {
     if (format === "txt") return withNewline(source.split("\n").map(textLine).join("\n"));

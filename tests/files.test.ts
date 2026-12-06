@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { buildTree, joinBlocks, notePath, parsePath, splitBlocks } from "../src/lib/files";
+import { buildTree, joinBlocks, joinCode, notePath, parsePath, splitBlocks, splitCode } from "../src/lib/files";
 import { createSaver } from "../src/lib/saver";
 
 describe("file names", () => {
@@ -63,5 +63,31 @@ describe("autosave", () => {
     saver.queue("a", "12");
     await saver.flush();
     expect(writes).toEqual(["12"]);
+  });
+});
+
+describe("Code files", () => {
+  test("have their own folder and .txt files", () => {
+    expect(notePath("Code", new Date(2026, 11, 6))).toBe("Code/2026/DEC/06-12-26.txt");
+    expect(parsePath("Code/2026/DEC/06-12-26.txt")?.mode).toBe("Code");
+    expect(parsePath("Code/2026/DEC/06-12-26.md")).toBeNull();
+    expect(parsePath("HTML/2026/DEC/06-12-26.txt")).toBeNull();
+  });
+
+  test("blocks keep their language and text through a save and a load", () => {
+    const blocks = [
+      { lang: "python" as const, text: "print('a')\n" },
+      { lang: "plain" as const, text: "" },
+      { lang: "json" as const, text: '{"a": 1}' },
+    ];
+    expect(splitCode(joinCode(blocks))).toEqual(blocks);
+  });
+
+  test("an empty file is one empty plain block, and stray text is kept", () => {
+    expect(splitCode("")).toEqual([{ lang: "plain", text: "" }]);
+    expect(splitCode("loose\n<!-- block rust -->\nfn x() {}")).toEqual([
+      { lang: "plain", text: "loose" }, { lang: "rust", text: "fn x() {}" },
+    ]);
+    expect(splitCode("<!-- block unknown -->\nx")).toEqual([{ lang: "plain", text: "x" }]);
   });
 });
