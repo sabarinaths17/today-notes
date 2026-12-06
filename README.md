@@ -32,8 +32,8 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 | Keys | Action |
 |---|---|
-| Ctrl+L | Checkbox |
-| Ctrl+. | Bullet |
+| Ctrl+L | Checkbox; on a bullet it turns the bullet into a checkbox |
+| Ctrl+. | Bullet; on a checkbox it turns the checkbox into a bullet |
 | Tab / Shift+Tab | Indent / outdent |
 | Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline |
 | Ctrl+T | Strikethrough |

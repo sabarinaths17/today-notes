@@ -185,19 +185,30 @@ export const outdent: StateCommand = (target) => {
   return changeLines(target, "delete.dedent", changes);
 };
 
-/** Turns plain lines into list items. Existing elements are left as they are. */
-const makeElement = (marker: string): StateCommand => (target) => {
+/**
+ * Turns plain lines into list items, and switches bullets and checkboxes into each other.
+ * Numbers, headings and dividers are left as they are.
+ */
+const makeElement = (kind: "task" | "bullet"): StateCommand => (target) => {
   const lines = selectedLines(target);
-  const changes = lines.flatMap((line) => {
-    if (elementAt(target.state, line).kind !== "text") return [];
-    if (lines.length > 1 && !line.text.trim()) return [];
-    return [{ from: line.from + /^[\t ]*/.exec(line.text)![0].length, insert: marker }];
+  const changes = lines.flatMap((line): { from: number; to?: number; insert?: string }[] => {
+    const info = elementAt(target.state, line);
+    const at = line.from + info.indent.length;
+    if (info.kind === "text") {
+      if (lines.length > 1 && !line.text.trim()) return [];
+      const start = line.from + /^[	 ]*/.exec(line.text)![0].length;
+      return [{ from: start, insert: kind === "task" ? "- [ ] " : "- " }];
+    }
+    // "- " becomes "- [ ] ", and "- [x] " becomes "- ".
+    if (kind === "task" && info.kind === "bullet") return [{ from: at + 2, insert: "[ ] " }];
+    if (kind === "bullet" && info.kind === "task") return [{ from: at + 2, to: line.from + info.prefix }];
+    return [];
   });
   return changeLines(target, "input", changes);
 };
 
-export const makeTask = makeElement("- [ ] ");
-export const makeBullet = makeElement("- ");
+export const makeTask = makeElement("task");
+export const makeBullet = makeElement("bullet");
 
 const MARKERS: Record<FormatType, [string, string]> = {
   bold: ["**", "**"],
