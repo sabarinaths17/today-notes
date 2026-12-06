@@ -42,6 +42,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | Ctrl+S | Save now (saving is automatic) |
 | Ctrl+Shift+S | Save a copy as plain text, Markdown or HTML |
 | Ctrl+, | Settings |
+| Ctrl+K | Link: select text first, or paste an address over selected text |
 | Ctrl+E | Read-only view on or off (the book button in the footer does the same) |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 
@@ -72,4 +73,8 @@ The app reads a file when you open it. Changes made to that file by another prog
 ## Title bar controls and shortcut list (1.3.0)
 
 Pin, theme, full-screen, compact size and a new **Keyboard shortcuts** (info) button sit in the title bar when the window is 720 px wide or more. In a narrower window they fold into one controls menu at the top right, with a name beside each icon. Resizing switches between the two by itself. The shortcuts window also lists the typing rules for Notes (bullets, numbers, headings, dividers).
+
+## Links (1.4.0)
+
+In Notes mode, select text and press Ctrl+K (or the link button in the footer) and type a web or email address; the text becomes a link. Pasting an address over selected text does the same, and Ctrl+K inside a link changes where it goes. Links show as underlined text in the accent colour, with the address hidden like other Notes syntax. Ctrl+click opens one while editing; a plain click opens it in read-only view. Links in the output view of HTML and MD blocks open the same way. Only http, https and mailto addresses are accepted, and they open in the system's own browser or mail program. Save as turns links into `text (address)` in plain text and real links in HTML; Markdown keeps `[text](address)`.
 

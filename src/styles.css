@@ -233,6 +233,8 @@ footer {
 .f-italic { font-style: italic; }
 .f-strike { text-decoration: line-through; }
 .f-underline { text-decoration: underline; }
+.f-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.cm-content[contenteditable="false"] .f-link { cursor: pointer; }
 
 /* ---------- Terminal (HTML and MD modes, the same in both themes) ---------- */
 

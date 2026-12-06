@@ -72,4 +72,9 @@ export const saveAs = inApp
       return link.download;
     };
 
+/** Opens a web or mail address in the system's own program. */
+export const openLink = inApp
+  ? (url: string) => void invoke<void>("open_link", { url }).catch(() => {})
+  : (url: string) => void window.open(url, "_blank", "noopener");
+
 export const appWindow = inApp ? getCurrentWindow() : null;

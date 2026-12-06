@@ -1,5 +1,5 @@
 /** Turns a day's file into plain text, Markdown or HTML for "Save as". */
-import { LineInfo, isList, parseInline, parseLine, plainText } from "../editor/syntax";
+import { LineInfo, Span, isList, parseInline, parseLine, plainText } from "../editor/syntax";
 import { Mode, splitBlocks } from "./files";
 
 export const FORMATS = [
@@ -22,7 +22,7 @@ function textLine(line: string): string {
     : info.kind === "bullet" ? "• "
     : info.kind === "number" ? `${info.num}. `
     : "";
-  return "    ".repeat(info.depth) + marker + plainText(line);
+  return "    ".repeat(info.depth) + marker + plainText(line, true);
 }
 
 /** A "---" directly under text would turn that text into a heading elsewhere. */
@@ -40,19 +40,28 @@ const escape = (text: string) =>
 
 const TAGS = { bold: "strong", italic: "em", strike: "s", underline: "u" } as const;
 
+const attribute = (text: string) => escape(text).replace(/"/g, "&quot;");
+const tagFor = (s: Span) => s.type === "link"
+  ? { open: `<a href="${attribute(s.url!)}">`, close: "</a>" }
+  : { open: `<${TAGS[s.type]}>`, close: `</${TAGS[s.type]}>` };
+
 function inlineHtml(text: string): string {
   const spans = parseInline(text);
-  const runs: { tags: string[]; text: string }[] = [];
+  let out = "";
+  let open: Span[] = [];
   for (let i = 0; i < text.length; i++) {
     if (spans.some((s) => (i >= s.from && i < s.contentFrom) || (i >= s.contentTo && i < s.to))) continue;
-    const tags = spans.filter((s) => i >= s.contentFrom && i < s.contentTo).map((s) => TAGS[s.type]);
-    const last = runs.at(-1);
-    if (last && last.tags.join() === tags.join()) last.text += text[i];
-    else runs.push({ tags, text: text[i] });
+    const want = spans.filter((s) => i >= s.contentFrom && i < s.contentTo);
+    // Keep the tags both runs share open, so a link around bold text stays one link.
+    let keep = 0;
+    while (keep < open.length && keep < want.length && open[keep] === want[keep]) keep++;
+    for (let k = open.length - 1; k >= keep; k--) out += tagFor(open[k]).close;
+    for (let k = keep; k < want.length; k++) out += tagFor(want[k]).open;
+    open = want;
+    out += escape(text[i]);
   }
-  return runs
-    .map((run) => run.tags.reduceRight((inner, t) => `<${t}>${inner}</${t}>`, escape(run.text)))
-    .join("");
+  for (let k = open.length - 1; k >= 0; k--) out += tagFor(open[k]).close;
+  return out;
 }
 
 /** Matches what Notes mode shows: every line is its own element. */
