@@ -1,4 +1,4 @@
-/** The two small windows: "Save as" and Settings. */
+/** The small windows: "Save as", Settings and the shortcut list. */
 import { FORMATS, Format } from "../lib/export";
 import { Folder, folders } from "../lib/platform";
 import { el, iconButton } from "./dom";
@@ -24,6 +24,38 @@ export function createSaveAs(save: (format: Format) => void) {
       dom.close();
       save(ext);
     }), { autofocus: i === 0 }))));
+  return { open: () => dom.showModal() };
+}
+
+const SHORTCUTS: [string, string][] = [
+  ["Ctrl+B / I / U", "Bold, italic, underline"],
+  ["Ctrl+T", "Strikethrough"],
+  ["Ctrl+L", "Checkbox on this line"],
+  ["Ctrl+.", "Bullet on this line"],
+  ["Tab / Shift+Tab", "Indent / outdent a list item"],
+  ["Ctrl+Enter", "Add a block below"],
+  ["Ctrl+E", "Read-only view on or off"],
+  ["Ctrl+S", "Save now (saving is automatic)"],
+  ["Ctrl+Shift+S", "Save a copy as text, Markdown or HTML"],
+  ["Ctrl+Shift+F", "Search all notes"],
+  ["Ctrl+,", "Settings (save folder)"],
+  ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
+];
+
+const TYPING: [string, string][] = [
+  ["- or * then space", "Bullet"],
+  ["1. then space", "Numbered item"],
+  ["# to ###### then space", "Heading 1 to 6"],
+  ["--- then Enter", "Divider"],
+];
+
+export function createShortcuts() {
+  const list = (rows: [string, string][]) => el("dl", { className: "keys" },
+    ...rows.flatMap(([keys, what]) => [el("dt", {}, keys), el("dd", {}, what)]));
+  const dom = modal("Keyboard shortcuts",
+    list(SHORTCUTS),
+    el("h3", {}, "Typing in Notes"),
+    list(TYPING));
   return { open: () => dom.showModal() };
 }
 
