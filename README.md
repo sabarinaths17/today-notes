@@ -2,6 +2,12 @@
 
 A small daily-notes app for Windows with checkboxes, lists, headings and dividers, plus terminal-style HTML, Code and Markdown modes.
 
+## Download
+
+Get the installer from the [latest release](https://github.com/sabarinaths17/today-notes/releases/latest): download the `setup.exe` file (about 1.4 MB) and run it. TodayNotes is for Windows 10 and 11, works offline, and keeps your notes as plain files in `Documents\TodayNotes`.
+
+The installer is not code-signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
 ## Run and build
 
 ```powershell
@@ -82,3 +88,6 @@ In Notes mode, select text and press Ctrl+K (or the link button in the footer) a
 
 The footer has four modes, in this order: Code, Notes, HTML and MD (the sidebar uses the same order; the app still opens on Notes). **HTML** is unchanged: HTML blocks with the eye button that shows their output. **Code** has the same terminal look and blocks but no output view, and each block has its own language picker (plain text, JavaScript, TypeScript, JSON, CSS, Python, SQL, Shell, PowerShell, Rust, Go, C, C++, Java, C#, YAML). A new block starts in the language of the block before it. Highlighting for a language is fetched only when it is first used. Code days are stored in `Code/<year>/<MON>/<DD-MM-YY>.txt`, where each block starts with a line such as `<!-- block python -->`. Save as writes the code as written (`.txt`), fenced by language (`.md`) or in `<pre>` blocks (`.html`).
 
+## License
+
+[MIT](LICENSE). Free to use, change and share.
