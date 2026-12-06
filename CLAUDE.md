@@ -2,16 +2,16 @@
 
 Instructions for this project only.
 
-## Status: version 1.1.0 built
+## Status: version 1.2.0 built
 
-The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
+The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. Version 1.2.0 (6 December 2026) added a compact-size button, a global read-only view (Ctrl+E) and an eye button that shows the output of HTML and MD blocks; it was built but not yet installed. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
 
 ### Code map
 
 | Path | Contents |
 |---|---|
 | `src/editor/` | Notes elements (`syntax`, `rules`, `commands`, `notes`) and the terminal editor (`code`) |
-| `src/lib/` | File naming and blocks, autosave, Tauri bridge, "Save as" conversion (`export`) |
+| `src/lib/` | File naming and blocks, autosave, Tauri bridge, "Save as" conversion (`export`), output view documents (`preview`) |
 | `src/ui/` | Day page and blocks, sidebar, "Save as" and Settings dialogs, icons |
 | `src-tauri/src/notes.rs` | File storage and search |
 | `src-tauri/src/folder.rs` | The chosen save folder, kept in `folder.txt` in the app config folder |
@@ -46,6 +46,9 @@ For 1.1.0 only the sizes were measured again: executable 3.5 MB, installer 1.3 M
 - Deleting a block cannot be undone, so a block with text needs a second click.
 - Renamed from StickyNotes to TodayNotes on 29 November 2026 (identifier `local.todaynotes`, GitHub repo `today-notes`). The local project folder kept its old name.
 - The icon source is `app-icon.svg` (the user chose the "night sticky" design). Regenerate with `npx tauri icon app-icon.svg`, then delete the `android` and `ios` icon folders. The installer uses the same icon (`bundle.windows.nsis.installerIcon`).
+- Output view: which modes get the eye button is `canPreview` in `src/lib/preview.ts`. Output is shown in a frame with `sandbox="allow-same-origin"` (no scripts, and the CSP blocks them too), so HTML with scripts or remote images shows without them.
+- Read-only keeps checkboxes tickable on purpose. The compact button needs the `core:window:allow-set-size` permission.
+- 1.2.0 was checked in the browser preview only (read-only, HTML and MD output); the compact button was not tried in the real app.
 - Not yet checked by hand: the midnight rollover, dragging the window by its title bar, and remembering window size between launches.
 
 ## Goal

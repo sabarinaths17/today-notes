@@ -1,6 +1,7 @@
 import { format, makeBullet, makeTask } from "./editor/commands";
 import { Format, exportNote } from "./lib/export";
 import { MODES, Mode, notePath, parsePath } from "./lib/files";
+import { LogicalSize } from "@tauri-apps/api/dpi";
 import { appWindow, saveAs, store } from "./lib/platform";
 import { createSaver } from "./lib/saver";
 import { createSaveAs, createSettings } from "./ui/dialogs";
@@ -61,6 +62,7 @@ async function load(path: string) {
     page?.destroy();
     current = path;
     page = new Page(file.mode, text, (next) => saver.queue(path, next));
+    page.setReadOnly(readOnly);
     main.replaceChildren(page.dom);
     app.dataset.mode = file.mode;
     title.textContent = file.name;
@@ -211,12 +213,36 @@ async function syncView() {
   if (maximized !== full) showView(maximized);
 }
 
+// The size the window opens at, and the one the compact button returns to.
+const COMPACT = new LogicalSize(380, 480);
+const compactButton = iconButton("compact", "Compact size", async () => {
+  if (!appWindow) return;
+  await appWindow.unmaximize();
+  await appWindow.setSize(COMPACT);
+});
+
+// Reading view: nothing can be typed, like Obsidian's. Not remembered between launches.
+let readOnly = false;
+const readButton = iconButton("book", "Read-only view (Ctrl+E)", () => setReadOnly(!readOnly));
+function setReadOnly(on: boolean) {
+  readOnly = on;
+  app.classList.toggle("reading", on);
+  const label = on ? "Edit (Ctrl+E)" : "Read-only view (Ctrl+E)";
+  readButton.replaceChildren(icon(on ? "pencil" : "book"));
+  readButton.title = label;
+  readButton.setAttribute("aria-label", label);
+  readButton.setAttribute("aria-pressed", String(on));
+  page?.setReadOnly(on);
+  if (!on) page?.focus();
+}
+
 // ---------- Layout ----------
 
 const header = el("header", { className: "titlebar" },
   menuButton,
   el("div", { className: "title" }, title, subtitle),
   pinButton, themeButton, viewButton,
+  ...(appWindow ? [compactButton] : []),
   ...(appWindow
     ? [
         iconButton("minimize", "Minimise", () => void appWindow?.minimize()),
@@ -267,7 +293,7 @@ const app = el("div", { id: "app" },
   header,
   sidebar.dom,
   main,
-  el("footer", {}, modeSwitch, status, tools),
+  el("footer", {}, modeSwitch, status, readButton, tools),
 );
 document.body.append(app);
 
@@ -280,6 +306,9 @@ addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s") {
     e.preventDefault();
     openSaveAs();
+  } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "e") {
+    e.preventDefault();
+    setReadOnly(!readOnly);
   } else if (e.ctrlKey && e.key === ",") {
     e.preventDefault();
     void settings.open();
@@ -301,6 +330,7 @@ addEventListener("beforeunload", () => void saver.flush());
 
 applyTheme();
 applyPin();
+setReadOnly(false);
 setSidebar(false);
 
 async function start() {
