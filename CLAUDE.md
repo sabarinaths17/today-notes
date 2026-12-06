@@ -2,9 +2,9 @@
 
 Instructions for this project only.
 
-## Status: version 1.4.0 built
+## Status: version 1.4.1 built
 
-The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. Version 1.2.0 (6 December 2026) added a compact-size button, a global read-only view (Ctrl+E) and an eye button that shows the output of HTML and MD blocks; it was installed over 1.1.0 and launched the same day. Version 1.3.0 (6 December 2026) folds the title bar controls into a menu below 720 px wide and adds a keyboard shortcuts window. Version 1.4.0 (6 December 2026) added links in Notes (`[text](address)`, Ctrl+K). See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
+The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. Version 1.2.0 (6 December 2026) added a compact-size button, a global read-only view (Ctrl+E) and an eye button that shows the output of HTML and MD blocks; it was installed over 1.1.0 and launched the same day. Version 1.3.0 (6 December 2026) folds the title bar controls into a menu below 720 px wide and adds a keyboard shortcuts window. Version 1.4.0 (6 December 2026) added links in Notes (`[text](address)`, Ctrl+K). Version 1.4.1 (6 December 2026) lets Ctrl+L and Ctrl+. switch a bullet and a checkbox into each other. See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
 
 ### Code map
 
@@ -49,6 +49,7 @@ For 1.1.0 only the sizes were measured again: executable 3.5 MB, installer 1.3 M
 - Output view: which modes get the eye button is `canPreview` in `src/lib/preview.ts`. Output is shown in a frame with `sandbox="allow-same-origin"` (no scripts, and the CSP blocks them too), so HTML with scripts or remote images shows without them.
 - Title bar: `.quick` holds pin, theme, view, compact and info. Wide, it is inline; below 720 px it is a menu opened by `.more`. Button text comes from `setButton` in `src/main.ts` and only shows in the menu. The shortcut list is `SHORTCUTS` in `src/ui/dialogs.ts`: add new keys there.
 - Links: `link` span in `src/editor/syntax.ts` (`normalizeUrl` accepts only http, https and mailto), `link` command in `commands.ts`, opening through the `linkOpener` facet and the Rust `open_link` command, which starts `explorer.exe` with the address (Windows only). Other spans are not read inside a link's address. Opening a link in the real app was not tried by hand.
+- Ctrl+L and Ctrl+. (`makeElement` in `commands.ts`) create an element on a plain line and switch bullet and checkbox into each other (checked state is dropped going to a bullet). Numbers, headings and dividers are never changed by them; this is the one exception to "delete and create a new one" for changing an element's type.
 - Read-only keeps checkboxes tickable on purpose. The compact button needs the `core:window:allow-set-size` permission.
 - 1.2.0 was checked in the browser preview only (read-only, HTML and MD output); the compact button was not tried in the real app.
 - Not yet checked by hand: the midnight rollover, dragging the window by its title bar, and remembering window size between launches.

@@ -194,9 +194,29 @@ describe("shortcuts", () => {
     expect(editor("\ta|").run(makeTask).text).toBe("\t- [ ] a|");
   });
 
-  test("they never change an existing element", () => {
-    for (const doc of ["- a|", "1. a|", "# a|", "- [x] a|"]) {
+  test("a bullet becomes a checkbox and a checkbox becomes a bullet", () => {
+    expect(editor("- milk|").run(makeTask).text).toBe("- [ ] milk|");
+    expect(editor("- [ ] milk|").run(makeBullet).text).toBe("- milk|");
+    expect(editor("- [x] milk|").run(makeBullet).text).toBe("- milk|");
+    expect(editor("	* a|").run(makeTask).text).toBe("	* [ ] a|");
+    expect(editor("	- [x] a|").run(makeBullet).text).toBe("	- a|");
+    // Pressing the same shortcut again changes nothing, and the cursor stays in the text.
+    expect(editor("- [ ] a|").run(makeTask).text).toBe("- [ ] a|");
+    expect(editor("- a|").run(makeBullet).text).toBe("- a|");
+  });
+
+  test("switching back and forth keeps the text and can be undone", () => {
+    const e = editor("- milk|");
+    e.run(makeTask).run(makeBullet).run(makeTask);
+    expect(e.state.doc.toString()).toBe("- [ ] milk");
+    e.run(undo);
+    expect(e.state.doc.toString()).toBe("- milk");
+  });
+
+  test("numbers, headings and dividers are never changed", () => {
+    for (const doc of ["1. a|", "# a|"]) {
       expect(editor(doc).run(makeTask).text).toBe(doc);
+      expect(editor(doc).run(makeBullet).text).toBe(doc);
     }
   });
 
