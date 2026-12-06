@@ -1,10 +1,11 @@
 /** One day's file: stacked blocks, each with a tab bar and its own editor. */
 import { defaultKeymap, history, historyKeymap } from "@codemirror/commands";
-import { EditorState, Extension, Prec } from "@codemirror/state";
+import { Compartment, EditorState, Extension, Prec } from "@codemirror/state";
 import { EditorView, drawSelection, keymap, placeholder } from "@codemirror/view";
 import { htmlEditor, markdownEditor } from "../editor/code";
 import { notesEditor } from "../editor/notes";
 import { Mode, joinBlocks, splitBlocks } from "../lib/files";
+import { Palette, canPreview, previewDocument } from "../lib/preview";
 import { el, icon, iconButton } from "./dom";
 
 const MODE_SETUP: Record<Mode, { editor: Extension; hint: string; tab: (n: number) => string }> = {
@@ -17,13 +18,22 @@ interface Block {
   root: HTMLElement;
   label: HTMLElement;
   view: EditorView;
+  peek: HTMLButtonElement | null;
+  output: HTMLElement;
+  /** Changes on every toggle, so a slow render never lands after the user switched back. */
+  token: number;
 }
+
+/** A page that cannot be typed in: the editors stay readable and selectable. */
+const lock = (on: boolean) => [EditorState.readOnly.of(on), EditorView.editable.of(!on)];
 
 export class Page {
   readonly dom = el("div", { className: "page" });
   private blocks: Block[] = [];
   private list = el("div");
   private last: Block | null = null;
+  private lockSlot = new Compartment();
+  private locked = false;
 
   constructor(private mode: Mode, text: string, private onChange: (text: string) => void) {
     const add = el("button", { type: "button", className: "add-block", title: "Add block (Ctrl+Enter)" },
@@ -42,6 +52,12 @@ export class Page {
     return (this.last ?? this.blocks[0]).view;
   }
 
+  setReadOnly(on: boolean) {
+    this.locked = on;
+    this.dom.classList.toggle("readonly", on);
+    for (const { view } of this.blocks) view.dispatch({ effects: this.lockSlot.reconfigure(lock(on)) });
+  }
+
   focus() {
     const { view } = this.blocks[this.blocks.length - 1];
     view.dispatch({ selection: { anchor: view.state.doc.length }, scrollIntoView: true });
@@ -54,6 +70,7 @@ export class Page {
   }
 
   private add(after: Block | null = null) {
+    if (this.locked) return;
     const index = after ? this.blocks.indexOf(after) + 1 : this.blocks.length;
     const block = this.insert("", index);
     block.view.focus();
@@ -83,8 +100,18 @@ export class Page {
     });
     remove.classList.add("remove");
 
+    let peek: HTMLButtonElement | null = null;
+    if (canPreview(this.mode)) {
+      peek = iconButton("eye", "View output", () => void this.togglePreview(block));
+      peek.classList.add("peek");
+      peek.setAttribute("aria-pressed", "false");
+    }
+
     const body = el("div", { className: "body" });
-    const root = el("section", { className: "block" }, el("header", {}, tab, remove), body);
+    const output = el("div", { className: "output" });
+    const root = el("section", { className: "block" },
+      el("header", {}, tab, el("span", { className: "grow" }), ...(peek ? [peek] : []), remove),
+      body, output);
     const view = new EditorView({
       parent: body,
       state: EditorState.create({
@@ -92,6 +119,7 @@ export class Page {
         extensions: [
           Prec.highest(keymap.of([{ key: "Mod-Enter", run: () => (this.add(block), true) }])),
           setup.editor,
+          this.lockSlot.of(lock(this.locked)),
           history(),
           drawSelection(),
           EditorState.tabSize.of(4),
@@ -107,7 +135,7 @@ export class Page {
     });
     // The cursor starts on the visible side of any element on the first line.
     view.dispatch({ selection: { anchor: 0 } });
-    const block: Block = { root, label, view };
+    const block: Block = { root, label, view, peek, output, token: 0 };
 
     tab.addEventListener("click", () => {
       const open = root.classList.toggle("closed") === false;
@@ -118,6 +146,49 @@ export class Page {
     this.list.insertBefore(root, this.list.children[index] ?? null);
     this.relabel();
     return block;
+  }
+
+  /** Swaps a block between its code and its output. */
+  private async togglePreview(block: Block) {
+    const on = !block.root.classList.contains("previewing");
+    const token = ++block.token;
+    block.output.replaceChildren();
+    block.root.classList.toggle("previewing", on);
+    block.peek?.setAttribute("aria-pressed", String(on));
+    const label = on ? "Back to code" : "View output";
+    block.peek?.setAttribute("aria-label", label);
+    if (block.peek) block.peek.title = label;
+    if (!on) {
+      if (!this.locked) block.view.focus();
+      return;
+    }
+    const source = block.view.state.doc.toString();
+    if (!source.trim()) {
+      block.output.append(el("p", { className: "empty" }, "Nothing to show yet."));
+      return;
+    }
+    const css = getComputedStyle(document.documentElement);
+    const color = (name: string) => css.getPropertyValue(name).trim();
+    const palette: Palette = {
+      bg: color("--raised"), text: color("--text"), muted: color("--muted"),
+      line: color("--line"), accent: color("--accent"),
+    };
+    const doc = await previewDocument(this.mode, source, palette);
+    if (token !== block.token) return;
+    const frame = el("iframe", { className: "frame", title: "Output" });
+    // No scripts run here. Same-origin is only so the page can be sized to its content.
+    frame.setAttribute("sandbox", "allow-same-origin");
+    frame.addEventListener("load", () => {
+      const inner = frame.contentDocument;
+      if (!inner) return;
+      // Links go nowhere: the app never navigates away from the page.
+      inner.addEventListener("click", (e) => {
+        if ((e.target as Element).closest("a")) e.preventDefault();
+      });
+      frame.style.height = `${Math.max(inner.documentElement.scrollHeight, 120)}px`;
+    });
+    frame.srcdoc = doc;
+    block.output.append(frame);
   }
 
   private remove(block: Block) {

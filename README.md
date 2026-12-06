@@ -42,6 +42,7 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | Ctrl+S | Save now (saving is automatic) |
 | Ctrl+Shift+S | Save a copy as plain text, Markdown or HTML |
 | Ctrl+, | Settings |
+| Ctrl+E | Read-only view on or off (the book button in the footer does the same) |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 
 Typing `- `, `1. `, `# ` or `- [ ] ` at the start of a line creates that element. Type `---` and press Enter for a divider. To remove an element, press Backspace at the start of its text.
@@ -61,3 +62,9 @@ To keep notes somewhere else, open **Settings** (bottom of the file list, or Ctr
 The `TODAYNOTES_DIR` environment variable, if set, overrides the folder chosen in Settings.
 
 The app reads a file when you open it. Changes made to that file by another program while it is open are overwritten by your next edit.
+
+## Compact size, read-only view and output view (1.2.0)
+
+- The **compact** button in the title bar (next to the full-screen button) returns the window to the opening size, 380 by 480, from any size, including full screen.
+- **Read-only view** (Ctrl+E): nothing can be typed or deleted and blocks cannot be added, but text can be selected and checkboxes can still be ticked, as in Obsidian. It is off at every launch.
+- **Output view**: HTML and MD blocks have an eye button in the block header. It swaps the code for its output; click again to return to the code. HTML is shown as a browser would show it, with no scripts, and links do nothing. Markdown is rendered in the app's colours. Notes blocks have no output view.
