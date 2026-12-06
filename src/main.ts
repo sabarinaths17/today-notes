@@ -4,7 +4,7 @@ import { MODES, Mode, notePath, parsePath } from "./lib/files";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { appWindow, saveAs, store } from "./lib/platform";
 import { createSaver } from "./lib/saver";
-import { createSaveAs, createSettings } from "./ui/dialogs";
+import { createSaveAs, createSettings, createShortcuts } from "./ui/dialogs";
 import { el, icon, iconButton } from "./ui/dom";
 import { Page } from "./ui/page";
 import { createSidebar } from "./ui/sidebar";
@@ -158,6 +158,12 @@ const setting = {
 };
 
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
+/** Sets a button's icon and text together. The text only shows inside the narrow-width menu. */
+function setButton(button: HTMLElement, name: Parameters<typeof icon>[0], label: string) {
+  button.replaceChildren(icon(name), el("span", { className: "label" }, label));
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
 const themeButton = iconButton("moon", "Dark theme", () => {
   setting.set("theme", document.documentElement.dataset.theme === "dark" ? "light" : "dark");
   applyTheme();
@@ -165,10 +171,7 @@ const themeButton = iconButton("moon", "Dark theme", () => {
 function applyTheme() {
   const theme = setting.get("theme") ?? (systemDark.matches ? "dark" : "light");
   document.documentElement.dataset.theme = theme;
-  const label = theme === "dark" ? "Light theme" : "Dark theme";
-  themeButton.replaceChildren(icon(theme === "dark" ? "sun" : "moon"));
-  themeButton.title = label;
-  themeButton.setAttribute("aria-label", label);
+  setButton(themeButton, theme === "dark" ? "sun" : "moon", theme === "dark" ? "Light theme" : "Dark theme");
 }
 systemDark.addEventListener("change", applyTheme);
 
@@ -179,6 +182,7 @@ const pinButton = iconButton("pin", "Keep on top", () => {
   applyPin();
 });
 function applyPin() {
+  setButton(pinButton, "pin", "Keep on top");
   pinButton.setAttribute("aria-pressed", String(pinned));
   void appWindow?.setAlwaysOnTop(pinned);
 }
@@ -198,12 +202,10 @@ const viewButton = iconButton("expand", "Full-screen view", async () => {
   if (appWindow) await appWindow.toggleMaximize();
   else showView(!full);
 });
+setButton(viewButton, "expand", "Full-screen view");
 function showView(next: boolean) {
   full = next;
-  const label = full ? "Condensed view" : "Full-screen view";
-  viewButton.replaceChildren(icon(full ? "shrink" : "expand"));
-  viewButton.title = label;
-  viewButton.setAttribute("aria-label", label);
+  setButton(viewButton, full ? "shrink" : "expand", full ? "Condensed view" : "Full-screen view");
   app.classList.toggle("full", full);
   setSidebar(full);
 }
@@ -216,10 +218,40 @@ async function syncView() {
 // The size the window opens at, and the one the compact button returns to.
 const COMPACT = new LogicalSize(380, 480);
 const compactButton = iconButton("compact", "Compact size", async () => {
+  closeQuick();
   if (!appWindow) return;
   await appWindow.unmaximize();
   await appWindow.setSize(COMPACT);
 });
+
+const shortcuts = createShortcuts();
+const infoButton = iconButton("info", "Keyboard shortcuts", () => shortcuts.open());
+setButton(infoButton, "info", "Keyboard shortcuts");
+setButton(compactButton, "compact", "Compact size");
+
+// The controls sit in the title bar when it is wide and fold into this menu when it is narrow.
+const quick = el("div", { className: "quick", id: "quick" },
+  pinButton, themeButton, viewButton, ...(appWindow ? [compactButton] : []), infoButton);
+const moreButton = iconButton("controls", "Pin, theme, size and shortcuts", () => {
+  const open = !quick.classList.contains("open");
+  quick.classList.toggle("open", open);
+  moreButton.setAttribute("aria-expanded", String(open));
+});
+moreButton.classList.add("more");
+moreButton.setAttribute("aria-expanded", "false");
+moreButton.setAttribute("aria-controls", "quick");
+function closeQuick() {
+  quick.classList.remove("open");
+  moreButton.setAttribute("aria-expanded", "false");
+}
+// Choosing something, clicking elsewhere or pressing Escape closes the menu.
+quick.addEventListener("click", (e) => {
+  if ((e.target as Element).closest("button")) closeQuick();
+});
+addEventListener("pointerdown", (e) => {
+  if (!quick.contains(e.target as Node) && !moreButton.contains(e.target as Node)) closeQuick();
+});
+WIDE.addEventListener("change", closeQuick);
 
 // Reading view: nothing can be typed, like Obsidian's. Not remembered between launches.
 let readOnly = false;
@@ -241,8 +273,7 @@ function setReadOnly(on: boolean) {
 const header = el("header", { className: "titlebar" },
   menuButton,
   el("div", { className: "title" }, title, subtitle),
-  pinButton, themeButton, viewButton,
-  ...(appWindow ? [compactButton] : []),
+  quick, moreButton,
   ...(appWindow
     ? [
         iconButton("minimize", "Minimise", () => void appWindow?.minimize()),
@@ -319,6 +350,8 @@ addEventListener("keydown", (e) => {
   } else if (e.ctrlKey && e.key.toLowerCase() === "s") {
     e.preventDefault();
     void saver.flush();
+  } else if (e.key === "Escape" && quick.classList.contains("open")) {
+    closeQuick();
   } else if (e.key === "Escape" && !WIDE.matches) {
     setSidebar(false);
   } else if (e.key === "F5" || (e.ctrlKey && ["l", ".", "u", "p", "r"].includes(e.key.toLowerCase()))) {

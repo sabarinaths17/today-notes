@@ -68,3 +68,8 @@ The app reads a file when you open it. Changes made to that file by another prog
 - The **compact** button in the title bar (next to the full-screen button) returns the window to the opening size, 380 by 480, from any size, including full screen.
 - **Read-only view** (Ctrl+E): nothing can be typed or deleted and blocks cannot be added, but text can be selected and checkboxes can still be ticked, as in Obsidian. It is off at every launch.
 - **Output view**: HTML and MD blocks have an eye button in the block header. It swaps the code for its output; click again to return to the code. HTML is shown as a browser would show it, with no scripts, and links do nothing. Markdown is rendered in the app's colours. Notes blocks have no output view.
+
+## Title bar controls and shortcut list (1.3.0)
+
+Pin, theme, full-screen, compact size and a new **Keyboard shortcuts** (info) button sit in the title bar when the window is 720 px wide or more. In a narrower window they fold into one controls menu at the top right, with a name beside each icon. Resizing switches between the two by itself. The shortcuts window also lists the typing rules for Notes (bullets, numbers, headings, dividers).
+
