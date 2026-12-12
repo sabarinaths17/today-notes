@@ -88,6 +88,10 @@ In Notes mode, select text and press Ctrl+K (or the link button in the footer) a
 
 The footer has four modes, in this order: Code, Notes, HTML and MD (the sidebar uses the same order; the app still opens on Notes). **HTML** is unchanged: HTML blocks with the eye button that shows their output. **Code** has the same terminal look and blocks but no output view, and each block has its own language picker (plain text, JavaScript, TypeScript, JSON, CSS, Python, SQL, Shell, PowerShell, Rust, Go, C, C++, Java, C#, YAML). A new block starts in the language of the block before it. Highlighting for a language is fetched only when it is first used. Code days are stored in `Code/<year>/<MON>/<DD-MM-YY>.txt`, where each block starts with a line such as `<!-- block python -->`. Save as writes the code as written (`.txt`), fenced by language (`.md`) or in `<pre>` blocks (`.html`).
 
+## Android and Google Drive sync (in development)
+
+An Android app with optional Google Drive sync is being worked on. It is not released, and there is no APK to download yet. Building it needs the Android SDK and NDK; see [src-tauri/android/README.md](src-tauri/android/README.md).
+
 ## License
 
 [MIT](LICENSE). Free to use, change and share.

@@ -6,16 +6,19 @@ edition = "2021"
 
 [lib]
 name = "todaynotes_lib"
-crate-type = ["rlib"]
+crate-type = ["rlib", "cdylib", "staticlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+
+# Desktop windows only; a phone has one app instance and no window to remember.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
-serde = { version = "1", features = ["derive"] }
 
 # The system's folder and save dialogs. The Tauri dialog plugin would hold Tauri back.
 [target.'cfg(windows)'.dependencies]

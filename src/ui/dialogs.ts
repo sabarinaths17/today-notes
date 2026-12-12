@@ -1,5 +1,6 @@
 /** The small windows: "Save as", Settings and the shortcut list. */
 import { normalizeUrl } from "../editor/syntax";
+import { ROOT } from "../lib/drive";
 import { FORMATS, Format } from "../lib/export";
 import { Folder, folders } from "../lib/platform";
 import { el, iconButton } from "./dom";
@@ -79,6 +80,53 @@ export function createLink(apply: (url: string) => void) {
       dom.showModal();
       input.focus();
     },
+  };
+}
+
+export interface DriveStatus {
+  running: boolean;
+  error: string;
+  account: string;
+  at: string;
+}
+
+/** The phone's Google Drive window: whose Drive, which folder and when it last synced. */
+export function createDriveWindow(status: () => DriveStatus, sync: () => void) {
+  const account = el("p", { className: "path" });
+  const when = el("p", { className: "note" });
+  const message = el("p", { className: "message" });
+  message.setAttribute("role", "status");
+  const now = textButton("Sync now", () => {
+    sync();
+    show();
+  });
+  now.autofocus = true;
+
+  function show() {
+    const s = status();
+    account.textContent = s.account || "Not signed in";
+    when.textContent = s.running ? "Syncing…"
+      : s.at ? `Last synced ${new Date(s.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`
+      : "Not synced yet";
+    message.textContent = s.running ? "" : s.error;
+    now.disabled = s.running;
+  }
+
+  const dom = modal("Google Drive",
+    el("h3", {}, "Account"),
+    account,
+    el("h3", {}, "Folder in Drive"),
+    el("p", { className: "path" }, `My Drive › ${ROOT}`),
+    el("div", { className: "row" }, now),
+    when,
+    message);
+
+  return {
+    open() {
+      show();
+      if (!dom.open) dom.showModal();
+    },
+    refresh: show,
   };
 }
 
