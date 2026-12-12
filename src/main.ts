@@ -1,11 +1,13 @@
-import { format, link, makeBullet, makeTask } from "./editor/commands";
+import { format, indent, link, makeBullet, makeTask, outdent } from "./editor/commands";
+import { backUp, createDriveSync } from "./lib/drive-sync";
 import { Format, exportNote } from "./lib/export";
 import { MODES, Mode, notePath, parsePath } from "./lib/files";
+import { onPhone } from "./lib/phone";
 import type { EditorView } from "@codemirror/view";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { appWindow, saveAs, store } from "./lib/platform";
 import { createSaver } from "./lib/saver";
-import { createLink, createSaveAs, createSettings, createShortcuts } from "./ui/dialogs";
+import { createDriveWindow, createLink, createSaveAs, createSettings, createShortcuts } from "./ui/dialogs";
 import { el, icon, iconButton } from "./ui/dom";
 import { Page } from "./ui/page";
 import { createSidebar } from "./ui/sidebar";
@@ -42,6 +44,9 @@ const sidebar = createSidebar(
   [
     { label: "Save as…", title: "Save a copy (Ctrl+Shift+S)", run: () => openSaveAs() },
     { label: "Settings", title: "Settings (Ctrl+,)", run: () => void settings.open() },
+    ...(onPhone
+      ? [{ label: "Drive sync", title: "Google Drive sync", run: () => openDrive() }]
+      : []),
   ],
 );
 
@@ -52,6 +57,17 @@ function open(path: string): Promise<void> {
   return (opening = opening.then(() => load(path)));
 }
 
+/** Puts a file's text on screen in place of what was there. */
+function show(path: string, text: string) {
+  page?.destroy();
+  page = new Page(parsePath(path)!.mode, text, (next) => {
+    saver.queue(path, next);
+    driveSync.soon();
+  });
+  page.setReadOnly(readOnly);
+  main.replaceChildren(page.dom);
+}
+
 async function load(path: string) {
   if (page && path === current) return page.focus();
   // Never leave a page whose text is not yet safely on disk.
@@ -60,11 +76,8 @@ async function load(path: string) {
   try {
     let text = await store.read(path);
     if (text === null) await store.write(path, (text = ""));
-    page?.destroy();
     current = path;
-    page = new Page(file.mode, text, (next) => saver.queue(path, next));
-    page.setReadOnly(readOnly);
-    main.replaceChildren(page.dom);
+    show(path, text);
     app.dataset.mode = file.mode;
     title.textContent = file.name;
     subtitle.textContent = path === notePath(file.mode, new Date())
@@ -73,7 +86,7 @@ async function load(path: string) {
     for (const button of modeButtons) {
       button.setAttribute("aria-pressed", String(button.dataset.mode === file.mode));
     }
-    page.focus();
+    page!.focus();
     await sidebar.refresh(path);
   } catch (error) {
     // The file is left untouched if it cannot be read.
@@ -83,6 +96,47 @@ async function load(path: string) {
 }
 
 const openToday = (mode: Mode) => open(notePath(mode, new Date()));
+
+// ---------- Google Drive sync (phone only) ----------
+
+const driveSync = createDriveSync(
+  {
+    list: store.list,
+    // The open file is saved first, so sync sees what is on screen.
+    read: async (path) => {
+      if (path === current && !(await saver.flush())) throw new Error("Not saved yet");
+      return store.read(path);
+    },
+    write: async (path, content) => {
+      const open = path === current;
+      // Typed since the file was read: leave it for the next run.
+      if (open && saver.dirty) throw new Error("Still typing");
+      const before = await store.read(path);
+      if (before) backUp(path, before);
+      if (open) {
+        const typing = main.contains(document.activeElement);
+        show(path, content);
+        if (typing) page!.focus();
+      }
+      await store.write(path, content);
+    },
+  },
+  (report, error) => {
+    driveWindow.refresh();
+    if (error) return announce("Sync failed", error);
+    const failed = report!.failed;
+    if (failed.length) announce("Sync incomplete", failed.map((f) => `${f.path}: ${f.error}`).join("\n"));
+    else announce("Synced");
+    if (current) void sidebar.refresh(current);
+  },
+);
+
+const driveWindow = createDriveWindow(() => driveSync.status(), () => void driveSync.run(true));
+
+function openDrive() {
+  if (!WIDE.matches) setSidebar(false);
+  driveWindow.open();
+}
 
 // ---------- Save as and settings ----------
 
@@ -140,7 +194,10 @@ function checkDay() {
 addEventListener("focus", checkDay);
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) void saver.flush();
-  else checkDay();
+  else {
+    checkDay();
+    void driveSync.run();
+  }
 });
 let lastInput = Date.now();
 for (const type of ["keydown", "pointerdown"]) {
@@ -337,6 +394,10 @@ const tools = el("div", { className: "tools" },
   tool(el("s", {}, "S"), "Strikethrough (Ctrl+T)", format("strike")),
   tool(icon("task"), "Checkbox (Ctrl+L)", makeTask),
   tool(icon("bullet"), "Bullet (Ctrl+.)", makeBullet),
+  // Desktop indents with Tab, which a phone keyboard does not have.
+  ...(onPhone
+    ? [tool(icon("outdent"), "Outdent", outdent), tool(icon("indent"), "Indent", indent)]
+    : []),
   linkButton,
 );
 
@@ -391,6 +452,7 @@ setSidebar(false);
 
 async function start() {
   await openToday("Notes");
+  void driveSync.run();
   if (!appWindow) return;
   await appWindow.onResized(() => void syncView());
   await appWindow.onCloseRequested(async (event) => {

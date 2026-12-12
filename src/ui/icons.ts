@@ -19,6 +19,8 @@ export const icons = {
   chevron: '<path d="M9 6l6 6-6 6"/>',
   trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
   task: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8 12l3 3 5-6"/>',
+  indent: '<path d="M4 6h16M12 12h8M4 18h16M4 9l3 3-3 3"/>',
+  outdent: '<path d="M4 6h16M12 12h8M4 18h16M7 9l-3 3 3 3"/>',
   bullet: '<path d="M10 7h10M10 12h10M10 17h10M4.5 7h.01M4.5 12h.01M4.5 17h.01"/>',
 };
 

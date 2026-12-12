@@ -3,6 +3,7 @@ import { Extension, Facet, Prec, Range } from "@codemirror/state";
 import {
   Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate, WidgetType, keymap,
 } from "@codemirror/view";
+import { onPhone } from "../lib/phone";
 import { backspace, deleteForward, enter, format, indent, link, makeBullet, makeTask, outdent } from "./commands";
 import { hiddenPrefix, pendingDivider, permanentElements } from "./rules";
 import { FormatType, isList, normalizeUrl, parseInline, parseLine } from "./syntax";
@@ -191,5 +192,10 @@ export const notesEditor: Extension = [
     { key: "Mod-t", run: format("strike") },
     { key: "Mod-Shift-x", run: format("strike") },
   ])),
-  EditorView.contentAttributes.of({ spellcheck: "true", "aria-label": "Note" }),
+  EditorView.contentAttributes.of({
+    spellcheck: "true",
+    "aria-label": "Note",
+    // CodeMirror turns these off; a phone keyboard is expected to have them.
+    ...(onPhone ? { autocorrect: "on", autocapitalize: "sentences" } : {}),
+  }),
 ];

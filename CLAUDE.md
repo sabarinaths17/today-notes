@@ -6,6 +6,25 @@ Instructions for this project only.
 
 The user gave the go-ahead on 29 November 2026, accepting the proposed stack and the default for every open question. Version 1.1.0 (same day) added a choosable save folder and "Save as" to plain text, Markdown and HTML; it was installed over 0.1.0 and launched the same day. Version 1.2.0 (6 December 2026) added a compact-size button, a global read-only view (Ctrl+E) and an eye button that shows the output of HTML and MD blocks; it was installed over 1.1.0 and launched the same day. Version 1.3.0 (6 December 2026) folds the title bar controls into a menu below 720 px wide and adds a keyboard shortcuts window. Version 1.4.0 (6 December 2026) added links in Notes (`[text](address)`, Ctrl+K). Version 1.4.1 (6 December 2026) lets Ctrl+L and Ctrl+. switch a bullet and a checkbox into each other. Versions 1.3.0, 1.4.0 and 1.4.1 were each installed over the one before and launched the same day; each version has an installer attached to its GitHub release (v1.3.0, v1.4.0, v1.4.1, v2.3.0, v2.3.1, v2.3.2). Version 2.3.0 (6 December 2026, the user asked for "v2.3") added a fourth mode, Code, next to HTML: plain code blocks with a per-block language picker and no output view. It was installed over 1.4.1, launched and found responding; Code mode was tried in the browser preview only, not by hand in the installed app. Version 2.3.1 (6 December 2026) reordered the modes to Code, Notes, HTML, MD. It was installed over 2.3.0 and launched the same day, Version 2.3.2 (6 December 2026) crosses off (line-through, display only) every list line indented under a ticked checkbox without ticking their boxes (`crossed` in `build`, `src/editor/notes.ts`); it was checked in the browser preview, then installed over 2.3.1 and launched, and is what runs on the user's PC. On 6 December 2026 the user chose the MIT licence (`LICENSE`, copyright "sabarinaths17") and made the GitHub repo public so the Instagram reel can point people to the releases page; the commit history keeps their email as it was, by their choice. Dependency licences were checked that day: all MIT, Apache, BSD, ISC, Zlib or similar, plus five MPL-2.0 Rust crates used unmodified. The installer is unsigned (Windows shows "Windows protected your PC"; README explains). See [README.md](README.md) for run, build, test and shortcut details. Build commands: `npm install`, `npm test`, `cargo test --manifest-path src-tauri/Cargo.toml`, `npm run tauri build`.
 
+### Where things stand (12 December 2026)
+
+**Released: version 2.3.2** (latest GitHub release, Windows installer only). On 13 December 2026 the user ran /commit-n-push, so the version 3 source below is in the public repo. No release was made and **no APK is published**; the user wants the APK kept off GitHub until they say. **Do not commit, push or release until the user says.**
+
+**Version 3 (in progress, unreleased): Android app and Google Drive sync.** When the user releases it, the APK goes on the GitHub release too. The version numbers in `package.json` and `tauri.conf.json` still say 2.3.2.
+
+- Done: Android build (debug APK, `src-tauri/target/TodayNotes_2.3.2_android-test.apk`), phone layout fixes, sync rules, Drive connection, Google sign-in on Android; 81 tests passed. A Google Drive window (account, folder, last sync) was added on 13 December, installed on the phone the same day, where it showed the account, folder and a fresh last-sync time.
+- The user set up the Google Cloud project with a test user and an Android client, and reported on 12 December that the phone syncs. The Drive folder was not checked by us.
+- PC side: `H:\My Drive\TodayNotes` (Google Drive for desktop) did not exist when checked, and the PC app still uses `Documents\TodayNotes`.
+
+**Before version 3 can be public** (anyone signing in with their own account):
+
+1. Replace the full `drive` scope with `drive.file`. `drive` is restricted: unverified apps are capped at 100 users, and verification needs a paid yearly security assessment.
+2. Build sign-in and sync into the Windows app. With `drive.file` the phone cannot see files uploaded by Drive for desktop.
+3. Sign the APK with a permanent release key and register its SHA-1 (keep the key out of the repo).
+4. Set the Google project to In production and publish a privacy page.
+5. Check Android developer verification rules for installs outside the Play Store.
+6. Add a way to sign out or switch account, and test sync on more than one device and account.
+
 ### Code map
 
 | Path | Contents |
@@ -16,6 +35,8 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 | `src-tauri/src/notes.rs` | File storage and search |
 | `src-tauri/src/folder.rs` | The chosen save folder, kept in `folder.txt` in the app config folder |
 | `src-tauri/src/dialog.rs` | System folder and save dialogs (Windows only) |
+
+- Google Drive sync (12 December 2026, Android only so far): rules in `src/lib/sync.ts`, Drive calls in `src/lib/drive.ts`, timing and sign-in in `src/lib/drive-sync.ts`, the Drive window in `src/ui/dialogs.ts`, native code in `src-tauri/android/` (copied into `gen/`, see its README), CSP in `src-tauri/tauri.android.conf.json`. It uses the full `drive` scope so it can see files Google Drive for desktop uploads to `My Drive/TodayNotes`. Files are never deleted by sync. The PC app does not re-read an open day, so typing there can overwrite changes that arrived from the phone. Link no billing account.
 
 ### Measured on the 0.1.0 release build, 29 November 2026
 
@@ -39,7 +60,8 @@ For 1.1.0 only the sizes were measured again: executable 3.5 MB, installer 1.3 M
 - To test the real app without touching the user's notes, build with `--config` overriding `identifier`, and put a scratch path in that identifier's `folder.txt`. WebView2 remote debugging (`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`) allows driving the page.
 - "Use default" in Settings is covered by a Rust test only, not tried in the running app.
 - The browser preview below 768 px wide pretends to be Android, which changes how CodeMirror receives Enter. Test typing at desktop width or in the real app.
-- Android key handling in Notes mode is untested.
+- Android key handling in Notes mode was tried once, on one phone and keyboard (see the test APK note below).
+- A debug test APK (arm64) was first built on 11 December 2026; on 12 December it was installed on the user's phone and opened to today's note with the layout intact. The same day, typing in Notes mode was tried there through the on-screen keyboard (adb taps): checkbox button, Enter, Enter on an empty item, numbered list, Backspace, `- ` bullet, ticking and persistence after a restart all worked. Not tried: indent, the other modes, the sidebar. Three problems found then were fixed the same day: the footer stays above the keyboard (`android:windowSoftInputMode="adjustResize"` on the activity in `gen/android/app/src/main/AndroidManifest.xml`, to be re-added after `tauri android init`; checked on Android 13 only), the phone footer has Indent and Outdent buttons, and Notes asks the keyboard for autocorrect and capitals (`onPhone` in `src/lib/phone.ts`). On that phone Gboard offered corrections but did not apply them itself. Build: `npm run tauri android build -- --debug --apk --target aarch64`, with `ANDROID_HOME`, `NDK_HOME` and `JAVA_HOME` (JDK 21) set for that shell. `src-tauri/gen/` is ignored by git, so after `tauri android init` remove `enableEdgeToEdge()` (and its import) from `MainActivity.kt` again, or the title bar sits under the status bar. Choose folder, Save as and opening links do not work on Android.
 - CodeMirror runs transaction filters from last listed to first; the order in `src/editor/rules.ts` depends on this.
 - The window starts hidden and the page shows it, so window-state restores only size, position and maximised state.
 - Strikethrough is Ctrl+T (also Ctrl+Shift+X). Formatting applies to the selection or the word at the cursor.
@@ -57,7 +79,7 @@ For 1.1.0 only the sizes were measured again: executable 3.5 MB, installer 1.3 M
 
 ## Goal
 
-A modern, minimal clone of Windows Sticky Notes with Markdown-style writing tools, daily notes and four modes (Code, Notes, HTML, MD). Windows first. Android is a possible later target, so avoid choices that rule it out, but do not build for it now.
+A modern, minimal clone of Windows Sticky Notes with Markdown-style writing tools, daily notes and four modes (Code, Notes, HTML, MD). Windows first. Android was a later target; work on it started on 11 December 2026 (version 3).
 
 ## Priorities
 
@@ -194,7 +216,7 @@ MD/
 - Default location: a `TodayNotes` folder in the user's Documents. Settings can choose another folder.
 - "Save as" writes a copy of the open day as `.txt`, `.md` or `.html`.
 - Writes are debounced and safe against a crash (write to a temporary file, then rename).
-- The app works fully offline, with no accounts and no telemetry.
+- The app works fully offline, with no accounts and no telemetry. The one exception is Google Drive sync (version 3), which is off until the user signs in.
 
 ## Themes
 

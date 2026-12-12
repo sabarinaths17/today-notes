@@ -4,6 +4,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { onPhone } from "./phone";
 
 export interface Hit {
   path: string;
@@ -77,4 +78,5 @@ export const openLink = inApp
   ? (url: string) => void invoke<void>("open_link", { url }).catch(() => {})
   : (url: string) => void window.open(url, "_blank", "noopener");
 
-export const appWindow = inApp ? getCurrentWindow() : null;
+// A phone has no window to pin, size or close, so it gets none of the window controls.
+export const appWindow = inApp && !onPhone ? getCurrentWindow() : null;

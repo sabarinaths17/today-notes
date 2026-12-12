@@ -7,7 +7,6 @@ use std::sync::RwLock;
 
 use serde::Serialize;
 use tauri::{Manager, State, WebviewWindow};
-use tauri_plugin_window_state::StateFlags;
 
 struct Storage {
     root: RwLock<PathBuf>,
@@ -143,8 +142,10 @@ async fn search_notes(storage: State<'_, Storage>, query: String) -> Result<Vec<
     Ok(notes::search(&storage.root(), &query))
 }
 
-pub fn run() {
-    tauri::Builder::default()
+#[cfg(desktop)]
+fn desktop_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
+    use tauri_plugin_window_state::StateFlags;
+    builder
         // Must be first: a second launch focuses the running window instead of
         // starting a second copy that could overwrite the same files.
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -159,6 +160,14 @@ pub fn run() {
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
                 .build(),
         )
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = desktop_plugins(builder);
+    builder
         .setup(|app| {
             let default = app.path().document_dir()?.join("TodayNotes");
             let setting = app.path().app_config_dir()?.join("folder.txt");
