@@ -8,12 +8,13 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 
 ### Where things stand (12 December 2026)
 
-**Released: version 2.3.2** (latest GitHub release, Windows installer only). On 13 December 2026 the user ran /commit-n-push, so the version 3 source below is in the public repo. No release was made and **no APK is published**; the user wants the APK kept off GitHub until they say. **Do not commit, push or release until the user says.**
+**Released: version 2.3.2** (latest GitHub release, Windows installer only). On 13 December 2026 the user ran /commit-n-push twice, so the version 3 source below, tabs included, is in the public repo. No release was made and **no APK is published**; the user wants the APK kept off GitHub until they say. **Do not commit, push or release until the user says.**
 
-**Version 3 (in progress, unreleased): Android app and Google Drive sync.** When the user releases it, the APK goes on the GitHub release too. The version numbers in `package.json` and `tauri.conf.json` still say 2.3.2.
+**Version 3 (in progress, unreleased): Android app, Google Drive sync and tabs.** When the user releases it, the APK goes on the GitHub release too. The version numbers say 3.0.0 (bumped on 13 December 2026 with tabs).
 
-- Done: Android build (debug APK, `src-tauri/target/TodayNotes_2.3.2_android-test.apk`), phone layout fixes, sync rules, Drive connection, Google sign-in on Android; 81 tests passed. A Google Drive window (account, folder, last sync) was added on 13 December, installed on the phone the same day, where it showed the account, folder and a fresh last-sync time.
+- Done: Android build (debug APK, `src-tauri/target/TodayNotes_2.3.2_android-test.apk`), phone layout fixes, sync rules, Drive connection, Google sign-in on Android; 81 tests passed then. A Google Drive window (account, folder, last sync) was added on 13 December, installed on the phone the same day, where it showed the account, folder and a fresh last-sync time.
 - The user set up the Google Cloud project with a test user and an Android client, and reported on 12 December that the phone syncs. The Drive folder was not checked by us.
+- Tabs (13 December 2026): each open day is a tab; see the Tabs section below. 87 tests passed. Checked in the browser preview at desktop width and at 380 by 480, and the four shortcuts in a separate debug build of the desktop app. 3.0.0 was installed on the PC and on the phone on 13 December 2026; on the phone the tab count button and list were seen working. The phone cannot switch Google account from inside the app (item 6 below). An Instagram story image for v3 is in the reels folder (`out/story-v3-tabs.png`); it says the v3 download is coming soon.
 - PC side: `H:\My Drive\TodayNotes` (Google Drive for desktop) did not exist when checked, and the PC app still uses `Documents\TodayNotes`.
 
 **Before version 3 can be public** (anyone signing in with their own account):
@@ -25,13 +26,15 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 5. Check Android developer verification rules for installs outside the Play Store.
 6. Add a way to sign out or switch account, and test sync on more than one device and account.
 
+**Installing on this PC:** run the installer in the Terminal panel (`run_in_terminal`), not from Claude's shell, which writes to a private copy of AppData. On 13 December 2026 the user's real install was still 0.1.0, so the earlier "installed and launched" notes above referred to that private copy.
+
 ### Code map
 
 | Path | Contents |
 |---|---|
 | `src/editor/` | Notes elements (`syntax`, `rules`, `commands`, `notes`) and the terminal editor (`code`) |
 | `src/lib/` | File naming and blocks, autosave, Tauri bridge, "Save as" conversion (`export`), output view documents (`preview`) |
-| `src/ui/` | Day page and blocks, sidebar, "Save as" and Settings dialogs, icons |
+| `src/ui/` | Day page and blocks, sidebar, tabs, "Save as" and Settings dialogs, icons |
 | `src-tauri/src/notes.rs` | File storage and search |
 | `src-tauri/src/folder.rs` | The chosen save folder, kept in `folder.txt` in the app config folder |
 | `src-tauri/src/dialog.rs` | System folder and save dialogs (Windows only) |
@@ -217,6 +220,14 @@ MD/
 - "Save as" writes a copy of the open day as `.txt`, `.md` or `.html`.
 - Writes are debounced and safe against a crash (write to a temporary file, then rename).
 - The app works fully offline, with no accounts and no telemetry. The one exception is Google Drive sync (version 3), which is off until the user signs in.
+
+## Tabs (version 3)
+
+- A tab is one day's file (mode and date). Opening a file from the sidebar or mode switcher adds or selects its tab.
+- At launch today's Notes file is on screen; the tabs left open last time are kept (`setting:tabs` in localStorage). Tabs whose files are gone are dropped (`restoreTabs` in `src/lib/tabs.ts`).
+- 720 px wide or more: a strip above the page. Narrower, and on the phone: a count button in the title bar opens the list.
+- Ctrl+Tab / Ctrl+Shift+Tab move in strip order; the list shows while Ctrl is held (Ctrl+Esc is the Windows Start menu, so Esc cannot cancel there). Ctrl+W closes, Ctrl+Shift+T reopens (closed list is not kept between launches). Closing never deletes a file, and today's Notes tab cannot be closed when it is the only one.
+- Only the tab on screen has editors in memory, so undo history does not survive a tab switch.
 
 ## Themes
 

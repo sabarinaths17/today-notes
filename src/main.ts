@@ -7,10 +7,12 @@ import type { EditorView } from "@codemirror/view";
 import { LogicalSize } from "@tauri-apps/api/dpi";
 import { appWindow, saveAs, store } from "./lib/platform";
 import { createSaver } from "./lib/saver";
+import { addTab, closeTab, parseTabs, restoreTabs } from "./lib/tabs";
 import { createDriveWindow, createLink, createSaveAs, createSettings, createShortcuts } from "./ui/dialogs";
 import { el, icon, iconButton } from "./ui/dom";
 import { Page } from "./ui/page";
 import { createSidebar } from "./ui/sidebar";
+import { createTabs } from "./ui/tabs";
 import "./styles.css";
 
 const WIDE = matchMedia("(min-width: 720px)");
@@ -57,6 +59,53 @@ function open(path: string): Promise<void> {
   return (opening = opening.then(() => load(path)));
 }
 
+// ---------- Tabs ----------
+
+let openTabs: string[] = [];
+const closedTabs: string[] = [];
+/** How far down each tab was scrolled, so switching back keeps the place. */
+const scrolls = new Map<string, number>();
+const tabs = createTabs((path) => void open(path), (path) => void shut(path));
+
+function showTabs() {
+  setting.set("tabs", JSON.stringify(openTabs));
+  tabs.render(openTabs, current);
+}
+
+/** Closes a tab (the one on screen if none is named). The file itself is kept. */
+function shut(path?: string): Promise<void> {
+  return (opening = opening.then(async () => {
+    const target = path ?? current;
+    if (!openTabs.includes(target)) return;
+    if (target === current && !(await saver.flush())) return;
+    const { tabs: left, next } = closeTab(openTabs, target);
+    const home = notePath("Notes", new Date());
+    // The last tab is today's note: there is nothing to go to.
+    if (!left.length && target === home) return;
+    openTabs = left;
+    closedTabs.push(target);
+    showTabs();
+    if (target === current) await load(next ?? home);
+  }));
+}
+
+function reopen() {
+  let path = closedTabs.pop();
+  while (path && openTabs.includes(path)) path = closedTabs.pop();
+  if (path) void open(path);
+}
+
+/** Drops tabs whose files are gone. Today's note must already be open. */
+async function pruneTabs() {
+  try {
+    openTabs = restoreTabs(openTabs, await store.list(), notePath("Notes", new Date()));
+  } catch {
+    // The folder cannot be listed, so the tabs are left as they are.
+    return;
+  }
+  showTabs();
+}
+
 /** Puts a file's text on screen in place of what was there. */
 function show(path: string, text: string) {
   page?.destroy();
@@ -76,8 +125,11 @@ async function load(path: string) {
   try {
     let text = await store.read(path);
     if (text === null) await store.write(path, (text = ""));
+    if (page) scrolls.set(current, main.scrollTop);
     current = path;
     show(path, text);
+    openTabs = addTab(openTabs, path);
+    showTabs();
     app.dataset.mode = file.mode;
     title.textContent = file.name;
     subtitle.textContent = path === notePath(file.mode, new Date())
@@ -87,6 +139,9 @@ async function load(path: string) {
       button.setAttribute("aria-pressed", String(button.dataset.mode === file.mode));
     }
     page!.focus();
+    const scrolled = scrolls.get(path);
+    // After the editor's own scrolling to the cursor.
+    if (scrolled !== undefined) requestAnimationFrame(() => requestAnimationFrame(() => (main.scrollTop = scrolled)));
     await sidebar.refresh(path);
   } catch (error) {
     // The file is left untouched if it cannot be read.
@@ -175,8 +230,10 @@ function reload(): Promise<void> {
     page = null;
     current = "";
     status.textContent = status.title = "";
+    closedTabs.length = 0;
+    scrolls.clear();
   });
-  return openToday(mode);
+  return openToday(mode).then(pruneTabs);
 }
 const settings = createSettings(() => saver.flush(), reload);
 
@@ -331,7 +388,7 @@ function setReadOnly(on: boolean) {
 const header = el("header", { className: "titlebar" },
   menuButton,
   el("div", { className: "title" }, title, subtitle),
-  quick, moreButton,
+  tabs.button, quick, moreButton,
   ...(appWindow
     ? [
         iconButton("minimize", "Minimise", () => void appWindow?.minimize()),
@@ -404,8 +461,10 @@ const tools = el("div", { className: "tools" },
 const app = el("div", { id: "app" },
   header,
   sidebar.dom,
+  tabs.strip,
   main,
   el("footer", {}, modeSwitch, status, readButton, tools),
+  tabs.list,
 );
 document.body.append(app);
 
@@ -443,6 +502,26 @@ addEventListener("keydown", (e) => {
     e.preventDefault();
   }
 });
+// Tab keys are taken before the editor sees them.
+addEventListener("keydown", (e) => {
+  if (document.querySelector("dialog[open]")) return;
+  const key = e.key.toLowerCase();
+  if (e.ctrlKey && e.key === "Tab") tabs.step(e.shiftKey ? -1 : 1);
+  else if (e.key === "Escape" && tabs.isOpen) tabs.cancel();
+  else if (e.ctrlKey && !e.shiftKey && !e.altKey && key === "w") {
+    if (!e.repeat) void shut();
+  } else if (e.ctrlKey && e.shiftKey && !e.altKey && key === "t") reopen();
+  else return;
+  e.preventDefault();
+  e.stopPropagation();
+}, { capture: true });
+addEventListener("keyup", (e) => {
+  if (e.key === "Control" && tabs.switching) tabs.commit();
+});
+// Ctrl released in another window is never heard here.
+addEventListener("blur", () => {
+  if (tabs.switching) tabs.cancel();
+});
 addEventListener("beforeunload", () => void saver.flush());
 
 applyTheme();
@@ -451,7 +530,10 @@ setReadOnly(false);
 setSidebar(false);
 
 async function start() {
+  // Today's note opens beside whatever was left open last time.
+  openTabs = parseTabs(setting.get("tabs"));
   await openToday("Notes");
+  await pruneTabs();
   void driveSync.run();
   if (!appWindow) return;
   await appWindow.onResized(() => void syncView());
