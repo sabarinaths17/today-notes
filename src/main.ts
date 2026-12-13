@@ -186,7 +186,11 @@ const driveSync = createDriveSync(
   },
 );
 
-const driveWindow = createDriveWindow(() => driveSync.status(), () => void driveSync.run(true));
+const driveWindow = createDriveWindow(
+  () => driveSync.status(),
+  () => void driveSync.run(true),
+  () => void driveSync.switchAccount(),
+);
 
 function openDrive() {
   if (!WIDE.matches) setSidebar(false);

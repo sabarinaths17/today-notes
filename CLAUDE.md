@@ -14,7 +14,7 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 
 - Done: Android build (debug APK, `src-tauri/target/TodayNotes_2.3.2_android-test.apk`), phone layout fixes, sync rules, Drive connection, Google sign-in on Android; 81 tests passed then. A Google Drive window (account, folder, last sync) was added on 13 December, installed on the phone the same day, where it showed the account, folder and a fresh last-sync time.
 - The user set up the Google Cloud project with a test user and an Android client, and reported on 12 December that the phone syncs. The Drive folder was not checked by us.
-- Tabs (13 December 2026): each open day is a tab; see the Tabs section below. 87 tests passed. Checked in the browser preview at desktop width and at 380 by 480, and the four shortcuts in a separate debug build of the desktop app. 3.0.0 was installed on the PC and on the phone on 13 December 2026; on the phone the tab count button and list were seen working. The phone cannot switch Google account from inside the app (item 6 below). An Instagram story image for v3 is in the reels folder (`out/story-v3-tabs.png`); it says the v3 download is coming soon.
+- Tabs (13 December 2026): each open day is a tab; see the Tabs section below. 87 tests passed. Checked in the browser preview at desktop width and at 380 by 480, and the four shortcuts in a separate debug build of the desktop app. 3.0.0 was installed on the PC and on the phone on 13 December 2026; on the phone the tab count button and list were seen working. The Drive window has a Switch account button (Android account picker, then `setAccount`); an account change clears the sync base so same-day files merge. The button was seen on the phone; tapping it (the account picker and an actual switch) has not been tried. The 3.0.0 build with it is on both the PC and the phone. An Instagram story image for v3 is in the reels folder (`out/story-v3-tabs.png`); it says the v3 download is coming soon.
 - PC side: `H:\My Drive\TodayNotes` (Google Drive for desktop) did not exist when checked, and the PC app still uses `Documents\TodayNotes`.
 
 **Before version 3 can be public** (anyone signing in with their own account):
@@ -24,7 +24,7 @@ The user gave the go-ahead on 29 November 2026, accepting the proposed stack and
 3. Sign the APK with a permanent release key and register its SHA-1 (keep the key out of the repo).
 4. Set the Google project to In production and publish a privacy page.
 5. Check Android developer verification rules for installs outside the Play Store.
-6. Add a way to sign out or switch account, and test sync on more than one device and account.
+6. Add a way to sign out, and test sync (including Switch account) on more than one device and account.
 
 **Installing on this PC:** run the installer in the Terminal panel (`run_in_terminal`), not from Claude's shell, which writes to a private copy of AppData. On 13 December 2026 the user's real install was still 0.1.0, so the earlier "installed and launched" notes above referred to that private copy.
 

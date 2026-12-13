@@ -94,7 +94,7 @@ export interface DriveStatus {
 }
 
 /** The phone's Google Drive window: whose Drive, which folder and when it last synced. */
-export function createDriveWindow(status: () => DriveStatus, sync: () => void) {
+export function createDriveWindow(status: () => DriveStatus, sync: () => void, switchAccount: () => void) {
   const account = el("p", { className: "path" });
   const when = el("p", { className: "note" });
   const message = el("p", { className: "message" });
@@ -104,6 +104,7 @@ export function createDriveWindow(status: () => DriveStatus, sync: () => void) {
     show();
   });
   now.autofocus = true;
+  const other = textButton("Switch account", switchAccount);
 
   function show() {
     const s = status();
@@ -112,7 +113,7 @@ export function createDriveWindow(status: () => DriveStatus, sync: () => void) {
       : s.at ? `Last synced ${new Date(s.at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })}`
       : "Not synced yet";
     message.textContent = s.running ? "" : s.error;
-    now.disabled = s.running;
+    now.disabled = other.disabled = s.running;
   }
 
   const dom = modal("Google Drive",
@@ -120,7 +121,8 @@ export function createDriveWindow(status: () => DriveStatus, sync: () => void) {
     account,
     el("h3", {}, "Folder in Drive"),
     el("p", { className: "path" }, `My Drive › ${ROOT}`),
-    el("div", { className: "row" }, now),
+    el("div", { className: "row" }, now, other),
+    el("p", { className: "note" }, "Switching copies the notes on this phone into the other account. Nothing is deleted."),
     when,
     message);
 
