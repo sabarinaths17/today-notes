@@ -97,6 +97,8 @@ Every day you open is a tab, in any of the four modes. At launch today's note is
 
 ## Android and Google Drive sync (in development)
 
+The **Drive sync** window has a **Switch account** button. The notes on the phone are copied into the account you switch to, and nothing is deleted.
+
 An Android app with optional Google Drive sync is being worked on. It is not released, and there is no APK to download yet. Building it needs the Android SDK and NDK; see [src-tauri/android/README.md](src-tauri/android/README.md).
 
 ## License

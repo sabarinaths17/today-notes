@@ -1,5 +1,10 @@
 package local.todaynotes
 
+import android.accounts.Account
+import android.accounts.AccountManager
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.result.ActivityResultLauncher
@@ -29,6 +34,17 @@ class DriveAuth(private val activity: MainActivity) {
       }
     }
 
+  /** The account picked with "Switch account"; until then Google chooses. Only its name is kept. */
+  private val saved by lazy { activity.getSharedPreferences("drive", Context.MODE_PRIVATE) }
+
+  private val picker: ActivityResultLauncher<Intent> =
+    activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+      val name = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+      val picked = result.resultCode == Activity.RESULT_OK && name != null
+      if (picked) saved.edit().putString("account", name).apply()
+      run("window.onDriveAccount && window.onDriveAccount($picked)")
+    }
+
   fun attach(view: WebView) {
     webView = view
     view.addJavascriptInterface(this, "DriveAuth")
@@ -38,9 +54,10 @@ class DriveAuth(private val activity: MainActivity) {
   @JavascriptInterface
   fun request(ask: Boolean) {
     activity.runOnUiThread {
-      val wanted = AuthorizationRequest.builder()
+      val builder = AuthorizationRequest.builder()
         .setRequestedScopes(listOf(Scope("https://www.googleapis.com/auth/drive")))
-        .build()
+      saved.getString("account", null)?.let { builder.setAccount(Account(it, "com.google")) }
+      val wanted = builder.build()
       Identity.getAuthorizationClient(activity).authorize(wanted)
         .addOnSuccessListener { result ->
           val screen = result.pendingIntent
@@ -51,6 +68,16 @@ class DriveAuth(private val activity: MainActivity) {
           }
         }
         .addOnFailureListener { reply(null, it.message ?: "Sign-in failed") }
+    }
+  }
+
+  /** Shows Android's list of Google accounts on this phone. */
+  @JavascriptInterface
+  fun choose() {
+    activity.runOnUiThread {
+      picker.launch(
+        AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null),
+      )
     }
   }
 
@@ -66,6 +93,10 @@ class DriveAuth(private val activity: MainActivity) {
   private fun reply(token: String?, error: String?) {
     val js = "window.onDriveToken && window.onDriveToken(" +
       "${JSONObject.quote(token ?: "")}, ${JSONObject.quote(error ?: "")})"
+    run(js)
+  }
+
+  private fun run(js: String) {
     activity.runOnUiThread { webView?.evaluateJavascript(js, null) }
   }
 }

@@ -5,6 +5,7 @@ import { Base, Local, Report, sync } from "./sync";
 interface Bridge {
   request(ask: boolean): void;
   forget(token: string): void;
+  choose(): void;
 }
 
 declare global {
@@ -12,6 +13,7 @@ declare global {
     /** Added by the Android app (`DriveAuth.kt`); absent everywhere else. */
     DriveAuth?: Bridge;
     onDriveToken?: (token: string, error: string) => void;
+    onDriveAccount?: (picked: boolean) => void;
   }
 }
 
@@ -41,9 +43,19 @@ function token(ask: boolean): Promise<string> {
   });
 }
 
+/** Lets the user pick a Google account. Resolves to false if they backed out. */
+function choose(): Promise<boolean> {
+  return new Promise((resolve) => {
+    window.onDriveAccount = resolve;
+    window.DriveAuth!.choose();
+  });
+}
+
 export function createDriveSync(local: Local, finished: (report: Report | null, error: string) => void) {
   let running = false;
   let again = false;
+  /** Whether the run waiting its turn may show Google's screens. */
+  let askAgain = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let lastError = "";
 
@@ -58,12 +70,17 @@ export function createDriveSync(local: Local, finished: (report: Report | null, 
       key = await token(false);
       return call();
     };
+    const email = await driveAccount(send);
+    // What was last synced belongs to one account. Against another, start afresh so that
+    // files of the same day are merged and neither side replaces the other.
+    if (email !== (localStorage.getItem(ACCOUNT) ?? email)) {
+      localStorage.removeItem(BASE);
+      localStorage.removeItem(AT);
+    }
+    localStorage.setItem(ACCOUNT, email);
     const base: Base = JSON.parse(localStorage.getItem(BASE) ?? "{}");
     try {
-      const report = await sync(local, createDrive(send), base);
-      // Only for showing on screen, so a failure here does not fail the sync.
-      await driveAccount(send).then((email) => localStorage.setItem(ACCOUNT, email), () => {});
-      return report;
+      return await sync(local, createDrive(send), base);
     } finally {
       localStorage.setItem(BASE, JSON.stringify(base));
     }
@@ -75,6 +92,7 @@ export function createDriveSync(local: Local, finished: (report: Report | null, 
     if (!window.DriveAuth || (!ask && localStorage.getItem(ON) !== "true")) return;
     if (running) {
       again = true;
+      askAgain ||= ask;
       return;
     }
     running = true;
@@ -91,14 +109,18 @@ export function createDriveSync(local: Local, finished: (report: Report | null, 
       running = false;
       finished(report, report ? "" : lastError);
       if (again) {
-        again = false;
-        void run();
+        const next = askAgain;
+        again = askAgain = false;
+        void run(next);
       }
     }
   }
 
   return {
     run,
+    async switchAccount() {
+      if (window.DriveAuth && (await choose())) await run(true);
+    },
     /** What the Drive window shows. */
     status: () => ({
       running,
