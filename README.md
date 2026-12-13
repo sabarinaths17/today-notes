@@ -44,6 +44,9 @@ cargo test --manifest-path src-tauri/Cargo.toml
 | Ctrl+B, Ctrl+I, Ctrl+U | Bold, italic, underline |
 | Ctrl+T | Strikethrough |
 | Ctrl+Enter | Add a block |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab (hold Ctrl to choose, let go to open) |
+| Ctrl+W | Close the tab |
+| Ctrl+Shift+T | Reopen the last closed tab |
 | Ctrl+Shift+F | Search all notes |
 | Ctrl+S | Save now (saving is automatic) |
 | Ctrl+Shift+S | Save a copy as plain text, Markdown or HTML |
@@ -87,6 +90,10 @@ In Notes mode, select text and press Ctrl+K (or the link button in the footer) a
 ## Code mode (2.3.0)
 
 The footer has four modes, in this order: Code, Notes, HTML and MD (the sidebar uses the same order; the app still opens on Notes). **HTML** is unchanged: HTML blocks with the eye button that shows their output. **Code** has the same terminal look and blocks but no output view, and each block has its own language picker (plain text, JavaScript, TypeScript, JSON, CSS, Python, SQL, Shell, PowerShell, Rust, Go, C, C++, Java, C#, YAML). A new block starts in the language of the block before it. Highlighting for a language is fetched only when it is first used. Code days are stored in `Code/<year>/<MON>/<DD-MM-YY>.txt`, where each block starts with a line such as `<!-- block python -->`. Save as writes the code as written (`.txt`), fenced by language (`.md`) or in `<pre>` blocks (`.html`).
+
+## Tabs (3.0.0, not released yet)
+
+Every day you open is a tab, in any of the four modes. At launch today's note is on screen and the tabs left open last time are still there. In a window 720 px wide or more the tabs sit in a strip above the page; in a narrower one (and on a phone) a button with the tab count in the title bar opens the list. Ctrl+Tab and Ctrl+Shift+Tab move through the tabs: the list shows while Ctrl is held, and letting go opens the marked tab. Esc closes the list opened with the count button (with Ctrl held, Windows takes Esc for the Start menu). Close a tab with its × button, a middle click or Ctrl+W. Closing a tab never deletes the file.
 
 ## Android and Google Drive sync (in development)
 
