@@ -172,7 +172,7 @@ button.icon.tabcount { display: none; }
 
 /* Wide: all the controls sit in the title bar. Narrow: they fold into a menu. */
 .quick { display: flex; gap: 2px; }
-.quick .label, button.icon.more { display: none; }
+.quick .label, .titlebar > button .label, button.icon.more { display: none; }
 @media (max-width: 719px) {
   button.icon.more { display: inline-grid; }
   .quick {

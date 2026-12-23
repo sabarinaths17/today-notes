@@ -350,7 +350,7 @@ setButton(compactButton, "compact", "Compact size");
 
 // The controls sit in the title bar when it is wide and fold into this menu when it is narrow.
 const quick = el("div", { className: "quick", id: "quick" },
-  pinButton, themeButton, viewButton, ...(appWindow ? [compactButton] : []), infoButton);
+  pinButton, themeButton, ...(appWindow ? [compactButton] : [viewButton]), infoButton);
 const moreButton = iconButton("controls", "Pin, theme, size and shortcuts", () => {
   const open = !quick.classList.contains("open");
   quick.classList.toggle("open", open);
@@ -392,7 +392,9 @@ function setReadOnly(on: boolean) {
 const header = el("header", { className: "titlebar" },
   menuButton,
   el("div", { className: "title" }, title, subtitle),
-  tabs.button, quick, moreButton,
+  tabs.button, quick,
+  // In the app the full-screen button stays in the bar however narrow the window is.
+  ...(appWindow ? [viewButton] : []), moreButton,
   ...(appWindow
     ? [
         iconButton("minimize", "Minimise", () => void appWindow?.minimize()),
@@ -549,6 +551,15 @@ async function start() {
     status.dataset.warned = "true";
     status.textContent = "Not saved. Close again to quit";
   });
+  // A window closed while minimised can be remembered at a sliver of a size
+  // (or off screen), so a saved size below the minimum falls back to the default.
+  const inner = await appWindow.innerSize();
+  const scale = await appWindow.scaleFactor();
+  if (inner.width / scale < 320 || inner.height / scale < 360) {
+    await appWindow.unmaximize();
+    await appWindow.setSize(COMPACT);
+    await appWindow.center();
+  }
   await syncView();
   await appWindow.show();
   await appWindow.setFocus();
